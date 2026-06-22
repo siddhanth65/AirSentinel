@@ -1,0 +1,38 @@
+# --- Secrets ---
+.env
+*.cdsapirc
+.config/earthengine/
+
+# --- Data (too large / re-downloadable; keep repo clean) ---
+data/raw/
+data/interim/
+data/processed/
+*.parquet
+*.nc
+*.tif
+*.tiff
+# keep small committed artifacts:
+!outputs/benchmarks/*.csv
+!outputs/benchmarks/*.md
+
+# --- Models / checkpoints ---
+*.pt
+*.pth
+*.ckpt
+checkpoints/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# --- OS / editor ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

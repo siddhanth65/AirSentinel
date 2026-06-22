@@ -1,0 +1,75 @@
+# AirSentinel configuration — Delhi prototype.
+# Edit paths/keys here, not in code. Loaded by src/airsentinel/config.py.
+
+project:
+  name: AirSentinel
+  city: Delhi
+
+# Delhi bounding box (approx) for grid + satellite queries. [W, S, E, N]
+geo:
+  bbox: [76.84, 28.40, 77.35, 28.88]
+  grid_resolution_km: 1.0
+  crs: "EPSG:4326"
+
+# Forecasting targets and horizons (hours).
+forecast:
+  target: pm25            # primary target; aqi is secondary/derived
+  pollutants: [pm25, pm10, no2, so2, co, o3]
+  horizons_h: [24, 48, 72]
+  headline_horizons_h: [48, 72]   # foreground these in reporting (Section 1)
+
+# Temporal split — NEVER random (CLAUDE.md Hard Constraint #2 / Section 11).
+# All data strictly before split_date is train; on/after is test.
+# NOTE: window chosen to match OpenAQ v3's actual dense Delhi coverage. OpenAQ has a
+# 2018->2025 archive gap for Delhi pm25; ~45-60 stations have continuous hourly data only
+# from ~Feb 2025. split_date=2026-01-01 puts the Oct-Dec 2025 high-pollution ramp in TRAIN
+# and the Jan-2026 winter peak in TEST. For deeper multi-season history, add a CPCB
+# Kaggle/portal mirror (see data/ loaders) — documented as a backup source.
+split:
+  split_date: "2019-10-01"   # train: 2015-2019 (4 Oct-Jan seasons); test: Oct 2019-Jul 2020
+  # emphasize Delhi's Oct-Jan pollution season for eval (Section 1).
+  season_focus_months: [10, 11, 12, 1]
+
+data:
+  # SOURCES:
+  # cpcb_kaggle: rohanrao/air-quality-data-in-india (2015-2020, 38 Delhi stations, CC0)
+  #              -> 4 complete Oct-Jan windows in train; used for the primary benchmark
+  # openaq:      OpenAQ v3 (2025-02->now, ~64 active stations)
+  #              -> used for live/recent data and the demo layer
+  source: cpcb_kaggle       # cpcb_kaggle | openaq
+  history_start: "2015-01-01"
+  history_end: "2020-07-01"
+  # openaq window (used when source=openaq)
+  openaq_start: "2025-02-15"
+  openaq_end: "2026-06-20"
+  raw_dir: data/raw
+  interim_dir: data/interim
+  processed_dir: data/processed
+  # cleaning rules (Section 6 Week 1): drop these sentinel/invalid values
+  invalid_values: [-999, 999, 0]      # treat as missing; document deviations
+  max_gap_interp_h: 3                  # forward/linear fill gaps <= this
+
+graph:
+  edge_strategy: distance   # distance | wind_weighted (stretch)
+  k_neighbors: 6            # connect each station to k nearest
+
+baselines:
+  arima_order: [2, 0, 2]    # fixed order fallback; auto-search if time permits
+
+model:
+  type: stgcn               # stgcn | graph_wavenet
+  hidden_dim: 64
+  input_window_h: 72        # lookback used to predict the horizon
+  epochs: 100
+  lr: 0.001
+  batch_size: 32
+  device: auto              # auto -> cuda if available else cpu
+  use_satellite_features: false  # flip true only after core beats baselines
+
+agent:
+  model: claude-opus-4-8    # verify current id via /claude-api before shipping
+  advisory_languages: [en, hi]
+
+outputs:
+  benchmark_dir: outputs/benchmarks
+  figure_dir: outputs/figures
