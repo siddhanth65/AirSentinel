@@ -62,7 +62,7 @@ model:
   input_window_h: 72        # lookback used to predict the horizon
   epochs: 100
   lr: 0.001
-  batch_size: 32
+  batch_size: 16          # reduced from 32; AMP halves VRAM further
   device: auto              # auto -> cuda if available else cpu
   use_satellite_features: false  # flip true only after core beats baselines
 

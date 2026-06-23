@@ -26,6 +26,8 @@ cdsapi>=0.6              # ERA5 meteorology (Copernicus CDS)
 
 # --- Station data ingestion ---
 requests>=2.31           # OpenAQ REST API
+kaggle>=1.6              # CPCB historical mirror download
+tabulate>=0.9            # pandas .to_markdown() for benchmark table
 
 # --- Dashboard (Week 3-4) ---
 streamlit>=1.33
@@ -34,6 +36,6 @@ plotly>=5.20
 
 # --- Agent layer (Week 4) ---
 anthropic>=0.40          # Claude API
-
+#can we use groq api if we want to use groq for the agent layer instead of anthropic? if so, we can add it here and remove anthropic? i dont want to pay thats why im asking otherwise anthropic is fine for me, but if we can use groq api for free then that would be great
 # --- Dev ---
 pytest>=8.0
