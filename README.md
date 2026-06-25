@@ -121,6 +121,7 @@ python scripts/train.py             # train ST-GNN (+ ERA5 meteo), re-score vs b
 python scripts/diagnose.py          # per-regime breakdown (winter / COVID)
 python scripts/ablation_meteo.py    # measure the ERA5-meteo contribution
 python scripts/build_layer2.py      # Layer 2: forecast -> 1km grid -> outputs/layer2_sample.json
+python scripts/run_agent.py         # Layer 3: enforcement ranking + EN/HI advisory (Groq, free)
 ```
 
 ERA5 meteorology is fetched automatically from the **Open-Meteo Historical API**
@@ -135,7 +136,9 @@ ERA5 meteorology is fetched automatically from the **Open-Meteo Historical API**
 | Kaggle | `KAGGLE_API_TOKEN` in `.env` | CPCB historical mirror (2015-2020) | https://www.kaggle.com/settings |
 | Open-Meteo | none (keyless) | ERA5 meteorology | https://open-meteo.com/en/docs/historical-weather-api |
 | OpenAQ | `OPENAQ_API_KEY` in `.env` | live/recent station data (demo) | https://docs.openaq.org/ |
-| Anthropic | `ANTHROPIC_API_KEY` in `.env` | Layer 3 agent (Week 4) | https://console.anthropic.com/ |
+| NASA FIRMS | `FIRMS_MAP_KEY` in `.env` | VIIRS fire (biomass attribution) | https://firms.modaps.eosdis.nasa.gov/api/area/ |
+| Groq | `GROQ_API_KEY` in `.env` | Layer 3 agent (**free**, default) | https://console.groq.com/keys |
+| Anthropic | `ANTHROPIC_API_KEY` in `.env` | Layer 3 agent (opt-in; bills per token) | https://console.anthropic.com/ |
 | Google Earth Engine | `earthengine authenticate` | Sentinel-5P / MODIS / VIIRS (stretch) | https://earthengine.google.com/ |
 
 All datasets are public and non-personal. See [CLAUDE.md](CLAUDE.md) §10 for the full
@@ -179,8 +182,11 @@ tests/                        # guards the honest-benchmark rules
   FIRMS** (free `MAP_KEY`, no GEE) — wired end-to-end; the biomass bucket activates once the
   model is **retrained with `model.use_satellite_features: true`** (needs `FIRMS_MAP_KEY`).
   Attribution is computed (gradient×input saliency), never fabricated (Hard Constraint #3).
-- **Week 4 ⏳** — Claude-API agent (enforcement ranking + bilingual advisory), demo video,
-  submission package.
+- **Week 4 🔄** — Layer 3 agent ✅: deterministic enforcement ranking + LLM-phrased
+  recommendations + bilingual (EN/Hindi) citizen advisory, reading **only** the Layer-2 JSON
+  (every number traceable — Hard Constraint #3). Default LLM is **Groq (free)**; Anthropic is
+  opt-in. `scripts/run_agent.py` → `outputs/agent_output.json` (key-free). Remaining: demo
+  video, 10-section document, LICENSE.
 
 ## License
 

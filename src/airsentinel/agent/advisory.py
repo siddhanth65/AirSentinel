@@ -25,12 +25,11 @@ def generate_advisory(
     forecast_pm25: float,
     horizon_h: int,
     languages: list[str] | None = None,
-    model: str = "claude-opus-4-8",
+    **llm_kwargs,
 ) -> dict[str, str]:
-    """Return {lang: advisory_text}. English is templated directly from AQI_GUIDANCE;
-    Hindi (and others) come from the LLM translating the SAME grounded text (Week 4).
-
-    The returned text must reference only the supplied category/number — nothing invented.
+    """Return {lang: advisory_text}. English is templated directly from AQI_GUIDANCE (no LLM,
+    fully grounded); Hindi (and any other language) is the LLM faithfully TRANSLATING that
+    same grounded English — it never invents health claims or numbers (Hard Constraint #3).
     """
     languages = languages or ["en", "hi"]
     base_en = (
@@ -40,8 +39,14 @@ def generate_advisory(
     out = {"en": base_en}
     others = [l for l in languages if l != "en"]
     if others:
-        # TODO(Week4): call anthropic to translate base_en into each language faithfully.
-        raise NotImplementedError(
-            f"Wire LLM translation for {others} (Week 4). English advisory is ready: {base_en!r}"
+        from .llm import chat
+        lang_names = {"hi": "Hindi", "bn": "Bengali", "pa": "Punjabi", "ur": "Urdu", "ta": "Tamil"}
+        system = (
+            "You are a faithful translator for public health advisories. Translate the user's "
+            "English text EXACTLY into the requested language. Do not add, remove, or change any "
+            "number, category name, or health instruction. Keep 'PM2.5' and the numeric value as-is."
         )
+        for lang in others:
+            target = lang_names.get(lang, lang)
+            out[lang] = chat(system, f"Translate into {target}:\n\n{base_en}", **llm_kwargs)
     return out

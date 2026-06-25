@@ -1,66 +1,103 @@
 """Layer 3 — enforcement prioritization (CLAUDE.md Section 4 / Week 4).
 
-HARD CONSTRAINT #3: the agent NEVER invents a number. It only reads, ranks, and phrases
-fields from the Layer 2 JSON. Every figure in its output must be traceable to a cell.
-
-Design: deterministic ranking is done in PYTHON (here) from the real attribution numbers;
-Claude is used only to phrase the ranked, grounded result into readable recommendations.
-This separation is what makes the layer auditable rather than a chatbot.
+HARD CONSTRAINT #3: the agent NEVER invents a number. The ranking is computed in PYTHON
+here from the real Layer-2 JSON (forecast PM2.5 + source attribution); the LLM is used ONLY
+to phrase the already-ranked, grounded records into readable recommendations. Every figure
+it emits must be present in the records we hand it. This separation is what makes the layer
+auditable rather than a chatbot.
 """
 from __future__ import annotations
 
 import json
+from collections import defaultdict
 
-from ..attribution.schema import Layer2Output
+from .llm import chat
 
 SYSTEM_PROMPT = """You are an air-quality enforcement assistant for a city pollution \
-control board. You will be given a JSON list of zones, each already ranked by predicted \
-pollution contribution with a source-attribution breakdown. Your ONLY job is to phrase \
-each item as a clear, actionable enforcement recommendation. \
+control board. You are given a JSON list of zones, already ranked by predicted pollution \
+contribution, each with a source-attribution breakdown. Your ONLY job is to phrase each \
+item as one clear, actionable enforcement recommendation.
 Rules you must follow exactly:
 - Never introduce a number, percentage, or zone that is not present in the provided JSON.
-- Always show the supporting number next to each recommendation.
-- Do not promise legal or regulatory outcomes.
-- If the data is insufficient for a zone, say so rather than guessing.
-"""
+- Always cite the supporting numbers (forecast PM2.5, the dominant source %) next to each item.
+- Tie the action to the DOMINANT attributed source (biomass_fire -> stubble/open-burning \
+controls; traffic_industry -> traffic/industrial inspection; meteorology -> advisory only, \
+since weather is not enforceable).
+- Do not promise legal or regulatory outcomes. Keep each item to 1-2 sentences.
+Return a numbered list, most urgent first."""
 
 
-def rank_enforcement_actions(layer2: Layer2Output, top_k: int = 5) -> list[dict]:
-    """Deterministically rank zones by forecast PM2.5 x traffic/industry share.
+def rank_enforcement_actions(
+    layer2: dict,
+    top_k: int = 5,
+    horizon_h: int | None = None,
+    zone_round: float = 0.05,
+) -> list[dict]:
+    """Aggregate the 1km grid cells into ~5km zones and rank by enforceable pollution load.
 
-    Returns grounded records (no LLM yet) — each carries the exact numbers used, so the
-    phrasing step and the dashboard can cite them.
+    `layer2` is the parsed Layer-2 JSON (dict). Cells are binned by rounded lat/lon so the
+    ranking returns distinct geographic zones rather than adjacent 1km cells. Score =
+    mean forecast PM2.5 x enforceable source share (traffic/industry + biomass fire). Returns
+    grounded records carrying the exact numbers used, so phrasing + dashboard can cite them.
     """
+    cells = layer2.get("cells", [])
+    horizons = sorted({c["horizon_h"] for c in cells})
+    if not horizons:
+        return []
+    h = horizon_h or horizons[-1]  # default: longest lead time (most actionable)
+
+    bins: dict[tuple, list[dict]] = defaultdict(list)
+    for c in cells:
+        if c["horizon_h"] != h or c["forecast_pm25"] is None:
+            continue
+        key = (round(c["lat"] / zone_round) * zone_round, round(c["lon"] / zone_round) * zone_round)
+        bins[key].append(c)
+
     scored = []
-    for c in layer2.cells:
-        attr = c.attribution.normalized()
-        # priority = how bad x how actionable (traffic/industry + fire are enforceable)
-        enforceable_share = attr.traffic_industry + attr.biomass_fire
-        score = c.forecast_pm25 * enforceable_share
-        scored.append(
-            {
-                "zone_id": c.zone_id,
-                "horizon_h": c.horizon_h,
-                "forecast_pm25": round(c.forecast_pm25, 1),
-                "aqi_category": c.forecast_aqi_category,
-                "traffic_industry_pct": round(attr.traffic_industry * 100, 1),
-                "biomass_fire_pct": round(attr.biomass_fire * 100, 1),
-                "meteorology_pct": round(attr.meteorology * 100, 1),
-                "priority_score": round(score, 2),
-            }
-        )
+    for (zlat, zlon), group in bins.items():
+        n = len(group)
+        pm = sum(c["forecast_pm25"] for c in group) / n
+        # mean attribution over the zone (may be absent -> treat as unknown / not enforceable)
+        attr_cells = [c["attribution"] for c in group if c.get("attribution")]
+        if attr_cells:
+            met = sum(a["meteorology"] for a in attr_cells) / len(attr_cells)
+            fire = sum(a["biomass_fire"] for a in attr_cells) / len(attr_cells)
+            traf = sum(a["traffic_industry"] for a in attr_cells) / len(attr_cells)
+        else:
+            met = fire = traf = float("nan")
+        enforceable = (0.0 if traf != traf else traf) + (0.0 if fire != fire else fire)
+        # dominant *enforceable* source label
+        dom = "traffic_industry" if (traf == traf and traf >= fire) else "biomass_fire"
+        if not attr_cells:
+            dom = "unknown"
+        cat = max((c["forecast_aqi_category"] for c in group), key=lambda x: x or "")
+        scored.append({
+            "zone_lat": round(zlat, 3),
+            "zone_lon": round(zlon, 3),
+            "horizon_h": h,
+            "forecast_pm25": round(pm, 1),
+            "aqi_category": cat,
+            "meteorology_pct": None if met != met else round(met * 100, 1),
+            "biomass_fire_pct": None if fire != fire else round(fire * 100, 1),
+            "traffic_industry_pct": None if traf != traf else round(traf * 100, 1),
+            "dominant_enforceable_source": dom,
+            "priority_score": round(pm * enforceable, 2),
+            "n_cells": n,
+        })
+
     scored.sort(key=lambda r: r["priority_score"], reverse=True)
     return scored[:top_k]
 
 
-def phrase_recommendations(ranked: list[dict], model: str = "claude-opus-4-8") -> str:
-    """Optional: use Claude only to phrase the already-ranked, grounded list (Week 4).
+def phrase_recommendations(ranked: list[dict], **llm_kwargs) -> str:
+    """Use the LLM ONLY to phrase the already-ranked, grounded records (Groq by default).
 
-    TODO(Week4): call anthropic with SYSTEM_PROMPT and json.dumps(ranked) as the user
-    message. The model must echo the supplied numbers, not generate new ones. Verify the
-    model id via /claude-api before shipping.
+    The model must echo the supplied numbers, never generate new ones.
     """
-    raise NotImplementedError(
-        "Wire anthropic client to phrase the grounded ranking (Week 4). "
-        f"Input is ready: {json.dumps(ranked)[:120]}..."
+    if not ranked:
+        return "No zones to rank (empty Layer-2 input)."
+    user = (
+        "Phrase these ranked zones as enforcement recommendations. Use ONLY these numbers:\n\n"
+        + json.dumps(ranked, indent=2)
     )
+    return chat(SYSTEM_PROMPT, user, **llm_kwargs)

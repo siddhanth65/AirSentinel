@@ -1,0 +1,78 @@
+{
+  "generated_for_datetime": "2019-11-03 11:00:00",
+  "is_simulated_replay": true,
+  "provider": "groq",
+  "enforcement_ranked": [
+    {
+      "zone_lat": 28.75,
+      "zone_lon": 77.15,
+      "horizon_h": 72,
+      "forecast_pm25": 430.7,
+      "aqi_category": "Severe",
+      "meteorology_pct": 71.6,
+      "biomass_fire_pct": 16.2,
+      "traffic_industry_pct": 12.2,
+      "dominant_enforceable_source": "biomass_fire",
+      "priority_score": 122.34,
+      "n_cells": 25
+    },
+    {
+      "zone_lat": 28.75,
+      "zone_lon": 77.2,
+      "horizon_h": 72,
+      "forecast_pm25": 394.9,
+      "aqi_category": "Severe",
+      "meteorology_pct": 69.4,
+      "biomass_fire_pct": 16.4,
+      "traffic_industry_pct": 14.1,
+      "dominant_enforceable_source": "biomass_fire",
+      "priority_score": 120.79,
+      "n_cells": 25
+    },
+    {
+      "zone_lat": 28.6,
+      "zone_lon": 77.3,
+      "horizon_h": 72,
+      "forecast_pm25": 362.7,
+      "aqi_category": "Severe",
+      "meteorology_pct": 66.9,
+      "biomass_fire_pct": 14.7,
+      "traffic_industry_pct": 18.3,
+      "dominant_enforceable_source": "traffic_industry",
+      "priority_score": 119.92,
+      "n_cells": 25
+    },
+    {
+      "zone_lat": 28.55,
+      "zone_lon": 77.3,
+      "horizon_h": 72,
+      "forecast_pm25": 373.2,
+      "aqi_category": "Severe",
+      "meteorology_pct": 68.0,
+      "biomass_fire_pct": 16.6,
+      "traffic_industry_pct": 15.3,
+      "dominant_enforceable_source": "biomass_fire",
+      "priority_score": 119.38,
+      "n_cells": 30
+    },
+    {
+      "zone_lat": 28.55,
+      "zone_lon": 77.35,
+      "horizon_h": 72,
+      "forecast_pm25": 361.7,
+      "aqi_category": "Severe",
+      "meteorology_pct": 67.3,
+      "biomass_fire_pct": 16.6,
+      "traffic_industry_pct": 16.1,
+      "dominant_enforceable_source": "biomass_fire",
+      "priority_score": 118.16,
+      "n_cells": 12
+    }
+  ],
+  "enforcement_text": "Here is the list of enforcement recommendations:\n1. At a forecast PM2.5 of 430.7, with biomass_fire being the dominant enforceable source at 16.2%, implement stubble/open-burning controls to address the severe pollution, supported by meteorology being 71.6% of the total.\n2. With a forecast PM2.5 of 394.9 and biomass_fire being the dominant enforceable source at 16.4%, enforce stubble/open-burning controls to mitigate the severe pollution, considering meteorology contributes 69.4%.\n3. Given a forecast PM2.5 of 373.2 and biomass_fire being the dominant enforceable source at 16.6%, enforce stubble/open-burning controls to address the severe pollution, with meteorology accounting for 68.0%.\n4. At a forecast PM2.5 of 362.7, with traffic_industry being the dominant enforceable source at 18.3%, conduct traffic/industrial inspections to address the severe pollution, noting meteorology's contribution of 66.9%.\n5. With a forecast PM2.5 of 361.7 and biomass_fire being the dominant enforceable source at 16.6%, implement stubble/open-burning controls to mitigate the severe pollution, considering meteorology contributes 67.3%.",
+  "advisory": {
+    "zone": "28.75,77.15",
+    "en": "Zone 28.75,77.15: forecast PM2.5 of 431 ug/m3 in ~72h (category: Severe). Avoid all outdoor activity. Keep windows closed; use air purifiers if available. Seek medical advice if symptoms occur.",
+    "hi": "ज़ोन 28.75,77.15: ~72 घंटे में पूर्वानुमान PM2.5 431 ug/m3 (श्रेणी: गंभीर)। सभी बाहरी गतिविधियों से बचें। खिड़कियाँ बंद रखें; यदि उपलब्ध हो तो वायु शुद्धिकरण器 का उपयोग करें। यदि लक्षण दिखाई दें तो चिकित्सकीय सलाह लें।"
+  }
+}
