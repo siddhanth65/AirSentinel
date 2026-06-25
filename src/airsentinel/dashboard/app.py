@@ -98,12 +98,31 @@ def main() -> None:
         st.caption("AQI bands: " + " · ".join(
             f"{k}" for k in ["Good", "Satisfactory", "Moderate", "Poor", "Very Poor", "Severe"]))
 
-    # 3-4) TODO: attribution + agent panels.
+    # 3) Source attribution (gradient-based; meteorology / biomass-fire / traffic-industry).
     st.header("3 · Source attribution")
-    st.info("Attribution is deferred until source signals (VIIRS fire / TROPOMI NO2) are wired — "
-            "a null split is shown rather than a fabricated one (Hard Constraint #3).")
+    if layer2 is None:
+        st.info("Build the Layer-2 JSON first (see panel 2).")
+    else:
+        h = sorted({c["horizon_h"] for c in layer2["cells"]})[0]
+        attr_cells = [c for c in layer2["cells"] if c["horizon_h"] == h and c.get("attribution")]
+        if not attr_cells:
+            st.info("Attribution not present in this JSON (run `build_layer2.py` without --no-attribution).")
+        else:
+            import numpy as _np
+            keys = ["meteorology", "biomass_fire", "traffic_industry"]
+            means = {k: float(_np.mean([c["attribution"][k] for c in attr_cells])) for k in keys}
+            cols = st.columns(3)
+            labels = {"meteorology": "Meteorology (dispersion)",
+                      "biomass_fire": "Biomass fire (VIIRS)",
+                      "traffic_industry": "Traffic/industry (NO₂/CO/SO₂)"}
+            for col, k in zip(cols, keys):
+                col.metric(labels[k], f"{means[k]*100:.0f}%")
+            st.caption(f"City-wide mean over grid cells at {h}h. Gradient×input attribution on the "
+                       "ST-GNN features (saliency, not exact Shapley) — see attribution/shap_attrib.py. "
+                       "Biomass = 0 until the model is retrained with the VIIRS fire feature.")
+
     st.header("4 · Agent: enforcement + advisory")
-    st.info("TODO(Week4): grounded ranking + bilingual advisory with citations.")
+    st.info("TODO(Week4): grounded ranking + bilingual advisory with citations, reading this JSON.")
 
 
 if __name__ == "__main__":

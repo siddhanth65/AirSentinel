@@ -52,44 +52,9 @@ def main() -> None:
     cfg = load_config()
     horizons: list[int] = cfg["forecast"]["horizons_h"]
 
-    # --- Load data (same source as run_baselines.py) ---
-    source = cfg["data"].get("source", "openaq")
-    if source == "cpcb_kaggle":
-        raw = load_cpcb_kaggle(
-            raw_dir=resolve_path(cfg, f"{cfg['data']['raw_dir']}/cpcb_kaggle"),
-            city=cfg["project"]["city"],
-        )
-    else:
-        raise NotImplementedError(
-            f"source={source!r} not yet wired in train.py — use source=cpcb_kaggle"
-        )
-
-    # Attach known coordinates to Kaggle stations (no lat/lon in Kaggle mirror)
-    coord_df = pd.DataFrame(
-        [{"station_id": k, "lat": v[0], "lon": v[1]}
-         for k, v in DELHI_STATION_COORDS.items()]
-    )
-    raw = raw.drop(columns=["lat", "lon"], errors="ignore").merge(coord_df, on="station_id", how="left")
-
-    df = clean_measurements(
-        raw,
-        target_col=cfg["forecast"]["target"],
-        invalid_values=cfg["data"]["invalid_values"],
-        max_gap_interp_h=cfg["data"]["max_gap_interp_h"],
-    )
-
-    # --- Attach ERA5 meteorology (exogenous physical drivers; CLAUDE.md Layer 1) ---
-    if cfg.get("model", {}).get("use_meteo_features", True):
-        from airsentinel.data.meteo import load_meteo, attach_meteo
-        meteo = load_meteo(
-            coord_df,
-            start_date=str(cfg["data"]["history_start"])[:10],
-            end_date=str(cfg["data"]["history_end"])[:10],
-            cache_dir=resolve_path(cfg, f"{cfg['data']['raw_dir']}/meteo"),
-        )
-        df = attach_meteo(df, meteo)
-    else:
-        print("[train] use_meteo_features=false -> station-only ablation (no meteo)")
+    # --- Load feature frame (CPCB + ERA5 meteo + optional VIIRS fire); shared loader ---
+    from airsentinel.data.pipeline import load_feature_frame
+    df, coord_df = load_feature_frame(cfg, REPO_ROOT)
 
     train_df, test_df = temporal_split(df, cfg["split"]["split_date"])
     print(f"[train] train={len(train_df):,} rows  test={len(test_df):,} rows")
@@ -113,6 +78,7 @@ def main() -> None:
     ckpt = {
         "model_state": model._model.state_dict(),
         "station_ids": model._station_ids,
+        "feature_names": model._feat_names,   # continuous feature order (for SHAP/attribution)
         "mean": model._mean,
         "std": model._std,
         "graph": graph,

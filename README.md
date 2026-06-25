@@ -6,10 +6,11 @@ intervention.*
 
 AirSentinel forecasts hyperlocal air quality **24–72 hours ahead** across Delhi's CPCB
 stations using a spatiotemporal graph neural network, attributes each forecast pollution
-spike to its likely source (meteorology vs. biomass burning vs. traffic/industry) with
-SHAP, and drives an **agentic layer** that turns the forecast into a ranked enforcement
-action list and bilingual (English/Hindi) citizen advisories — every number traceable to
-the model output.
+spike to its likely source (meteorology vs. biomass burning vs. traffic/industry) via
+gradient-based feature attribution over the model inputs (VIIRS fire + station NO₂/CO/SO₂ +
+ERA5 meteo), and drives an **agentic layer** that turns the forecast into a ranked
+enforcement action list and bilingual (English/Hindi) citizen advisories — every number
+traceable to the model output.
 
 > **The execution contract for this repo is [CLAUDE.md](CLAUDE.md).** Read it before
 > building anything. The single rule that matters most: **baselines and the eval harness
@@ -47,15 +48,19 @@ persistence baseline. Reproduce with `scripts/run_baselines.py` then `scripts/tr
 |-------------|---------:|---------:|---------:|---------:|---------:|---------:|
 | persistence |    79.56 |    95.30 |   106.34 |     —    |     —    |     —    |
 | arima       |   110.93 |   110.93 |   110.93 |  −39.4%  |  −16.4%  |   −4.3%  |
-| **stgnn**   | **70.64**| **83.23**| **87.80**| **+11.2%**|**+12.7%**|**+17.4%**|
+| **stgnn**   | **72.21**| **83.07**| **87.67**| **+9.2%**|**+12.8%**|**+17.6%**|
+
+(ST-GNN includes ERA5 meteo + VIIRS-fire fusion. Adding the fire feature is ~neutral on
+overall RMSE — marginally better at the decision-relevant 48h/72h, marginally worse at 24h
+where persistence dominates — its main role is enabling biomass source attribution.)
 
 **High-pollution winter (Oct 2019 – Feb 2020, the project's focus season):**
 
 | horizon | persistence | stgnn | improvement |
 |---------|------------:|------:|------------:|
-| 24h     |       99.57 | 87.52 |      +12.1% |
-| 48h     |      120.15 |103.14 |      +14.2% |
-| 72h     |      134.51 |108.71 |  **+19.2%** |
+| 24h     |       99.57 | 90.25 |       +9.4% |
+| 48h     |      120.15 |104.06 |      +13.4% |
+| 72h     |      134.51 |109.44 |  **+18.6%** |
 
 The ST-GNN beats persistence and ARIMA at **every horizon**, with the largest edge at the
 hardest, most decision-relevant 72h range. Adding **ERA5 meteorology** lifts the gain at
@@ -64,16 +69,23 @@ see [`outputs/benchmarks/meteo_ablation.md`](outputs/benchmarks/meteo_ablation.m
 per-regime breakdown incl. the out-of-distribution COVID lockdown is in
 [`outputs/benchmarks/regime_breakdown.md`](outputs/benchmarks/regime_breakdown.md).
 
+**Satellite fusion (VIIRS fire):** adding the regional active-fire feature is ~neutral on
+overall RMSE (meteo-only +11.2/+12.7/+17.4 → +fire +9.2/+12.8/+17.6 at 24/48/72h) and, as
+noted below, slightly *worsens* severe-hour skill. We keep it because it powers genuine
+**biomass source attribution** (below) — an honestly-reported ablation, not a free win.
+
 We also report a **seasonal-naive** (weekly) baseline for completeness; for Delhi PM2.5 it
 is far weaker than persistence (RMSE ≈ 119 vs 80 at 24h), so **persistence remains the
 baseline to beat** and the headline improvements are computed against it.
 
 > **Where the model does *not* yet win (stated plainly).** On the highest-pollution hours
-> (observed PM2.5 > 250 µg/m³ — India's "Severe" band, ~23k test hours), the ST-GNN is only
-> *roughly tied* with persistence (+3.6% / −4.2% / +0.6% RMSE at 24/48/72h; see
+> (observed PM2.5 > 250 µg/m³ — India's "Severe" band, ~23k test hours), the ST-GNN
+> *underperforms* persistence (−4.2% / −11.5% / −5.2% RMSE at 24/48/72h; see
 > `regime_breakdown.md`). The overall gains above come from calm-to-moderate hours, not the
-> extreme peaks — a known peak-smoothing effect of an MSE loss. Closing this gap with a
-> tail-weighted loss is the top item in [docs/MODEL_ROADMAP.md](docs/MODEL_ROADMAP.md).
+> extreme peaks — a peak-smoothing effect of the MSE loss that the **VIIRS-fire fusion makes
+> slightly worse** (it lowers mean MSE while smoothing peaks more). This is the central
+> motivation for a **tail-weighted loss**, the top item in
+> [docs/MODEL_ROADMAP.md](docs/MODEL_ROADMAP.md) — the metric to watch is episode RMSE.
 
 > Honesty note: the prototype demo replays **historical** data as if live. It is not a
 > live feed. The COVID-lockdown tail of the test set is out-of-distribution and reported
@@ -161,10 +173,12 @@ tests/                        # guards the honest-benchmark rules
   Beats persistence at every horizon; **+19.2% RMSE at 72h** in the winter focus window.
 - **Week 3 🔄** — 1km IDW grid interpolation ✅, Layer 2 JSON contract
   (`scripts/build_layer2.py` → `outputs/layer2_sample.json`, CPCB-AQI-labelled, per-cell ×
-  24/48/72h) ✅, pydeck forecast-grid map in the dashboard ✅. **Source attribution
-  deferred** — SHAP into meteorology/biomass/traffic needs the satellite/fire signals
-  (VIIRS, TROPOMI), so the JSON carries `attribution: null` rather than a fabricated split
-  (Hard Constraint #3). VIIRS/TROPOMI fusion + SHAP is the remaining Week-3 item.
+  24/48/72h) ✅, pydeck forecast-grid map ✅, **gradient-based source attribution**
+  (meteorology / biomass-fire / traffic-industry, per station → nearest grid cell) ✅.
+  Traffic = station NO₂/CO/SO₂ (already features); biomass = **VIIRS active fire via NASA
+  FIRMS** (free `MAP_KEY`, no GEE) — wired end-to-end; the biomass bucket activates once the
+  model is **retrained with `model.use_satellite_features: true`** (needs `FIRMS_MAP_KEY`).
+  Attribution is computed (gradient×input saliency), never fabricated (Hard Constraint #3).
 - **Week 4 ⏳** — Claude-API agent (enforcement ranking + bilingual advisory), demo video,
   submission package.
 

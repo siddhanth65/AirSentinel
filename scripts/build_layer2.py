@@ -32,10 +32,7 @@ import numpy as np
 import pandas as pd
 
 from airsentinel.config import load_config
-from airsentinel.data.cpcb_kaggle import load_cpcb_kaggle
-from airsentinel.data.clean import clean_measurements
-from airsentinel.data.delhi_coords import DELHI_STATION_COORDS
-from airsentinel.data.meteo import load_meteo, attach_meteo
+from airsentinel.data.pipeline import load_feature_frame
 from airsentinel.eval.harness import temporal_split
 from airsentinel.attribution.schema import build_layer2_json
 from airsentinel.models.stgnn import STGNNForecaster
@@ -44,26 +41,6 @@ CKPT = REPO_ROOT / "outputs" / "checkpoints" / "stgnn_best.pt"
 OUT = REPO_ROOT / "outputs" / "layer2_sample.json"
 
 
-def _load_frame(cfg) -> pd.DataFrame:
-    raw = load_cpcb_kaggle(
-        raw_dir=REPO_ROOT / "data/raw/cpcb_kaggle", city=cfg["project"]["city"]
-    )
-    coord_df = pd.DataFrame(
-        [{"station_id": k, "lat": v[0], "lon": v[1]} for k, v in DELHI_STATION_COORDS.items()]
-    )
-    raw = raw.drop(columns=["lat", "lon"], errors="ignore").merge(coord_df, on="station_id", how="left")
-    df = clean_measurements(
-        raw, target_col="pm25",
-        invalid_values=cfg["data"]["invalid_values"],
-        max_gap_interp_h=cfg["data"]["max_gap_interp_h"],
-    )
-    meteo = load_meteo(
-        coord_df,
-        start_date=str(cfg["data"]["history_start"])[:10],
-        end_date=str(cfg["data"]["history_end"])[:10],
-        cache_dir=REPO_ROOT / "data/raw/meteo",
-    )
-    return attach_meteo(df, meteo), coord_df
 
 
 def _pick_issue_time(test_df: pd.DataFrame, horizons: list[int]) -> pd.Timestamp:
@@ -90,6 +67,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--datetime", default=None, help="issue time 'YYYY-MM-DD HH:MM' (default: auto-pick severe hour)")
     ap.add_argument("--resolution-km", type=float, default=None, help="grid spacing (default: config geo.grid_resolution_km)")
+    ap.add_argument("--no-attribution", action="store_true", help="skip gradient-based source attribution")
     args = ap.parse_args()
 
     cfg = load_config()
@@ -98,7 +76,7 @@ def main() -> None:
     city = cfg["project"]["city"]
     resolution_km = args.resolution_km or cfg["geo"].get("grid_resolution_km", 1.0)
 
-    df, coord_df = _load_frame(cfg)
+    df, coord_df = load_feature_frame(cfg, REPO_ROOT)
     train_df, test_df = temporal_split(df, cfg["split"]["split_date"])
 
     if not CKPT.exists():
@@ -126,6 +104,39 @@ def main() -> None:
         have = int(np.sum(~np.isnan(station_forecasts[h])))
         print(f"  {h:>3}h -> target {target_time}: {have}/{len(sid_order)} stations with a forecast")
 
+    # --- Source attribution (gradient-based) per station -> nearest-station per grid cell ---
+    attribution_fn = None
+    attr_note = "null (disabled)"
+    if not args.no_attribution:
+        from airsentinel.attribution.shap_attrib import attribute_cell
+        from airsentinel.attribution.schema import SourceAttribution
+        raw = model.feature_attribution(train_df, test_df, t_issue, horizons)  # {sid:{h:{feat:imp}}}
+        station_attr: dict[int, dict[str, SourceAttribution]] = {h: {} for h in horizons}
+        for s, perh in raw.items():
+            for h, feats in perh.items():
+                b = attribute_cell(feats)
+                station_attr[h][s] = SourceAttribution(
+                    b["meteorology"], b["biomass_fire"], b["traffic_industry"]
+                )
+        slat = station_lat; slon = station_lon  # canonical order == sid_order
+
+        def attribution_fn(zone_id, lat, lon, h):  # nearest station's bucket fractions
+            d2 = (slat - lat) ** 2 + (slon - lon) ** 2
+            return station_attr[h].get(sid_order[int(np.argmin(d2))])
+
+        # mean buckets across stations (for the summary / honesty check)
+        import numpy as _np
+        fire_active = "fire" in model._feat_names
+        means = {h: {} for h in horizons}
+        for h in horizons:
+            for key in ("meteorology", "biomass_fire", "traffic_industry"):
+                means[h][key] = float(_np.mean([getattr(a.normalized(), key) for a in station_attr[h].values()]))
+        attr_note = ("gradient-based; buckets = mean across stations | "
+                     + " | ".join(f"{h}h {means[h]['meteorology']:.0%}met/"
+                                  f"{means[h]['biomass_fire']:.0%}fire/"
+                                  f"{means[h]['traffic_industry']:.0%}traffic" for h in horizons)
+                     + ("" if fire_active else "  [fire feature OFF -> biomass 0; retrain w/ FIRMS_MAP_KEY]"))
+
     js = build_layer2_json(
         city=city,
         target_datetime=str(t_issue),
@@ -136,6 +147,7 @@ def main() -> None:
         bbox=bbox,
         resolution_km=resolution_km,
         is_simulated_replay=True,  # historical replay, never a live feed (Honesty rule)
+        attribution_fn=attribution_fn,
     )
     OUT.write_text(js, encoding="utf-8")
 
@@ -150,7 +162,7 @@ def main() -> None:
     print(f"  grid cells: {n_grid}  |  records: {len(cells)} ({len(horizons)} horizons)")
     if vals:
         print(f"  forecast PM2.5 range: {min(vals):.0f}-{max(vals):.0f} ug/m3  |  'Severe' records: {severe}")
-    print("  attribution: null (deferred - no source signals wired; see CLAUDE.md Layer 2 / Hard Constraint #3)")
+    print(f"  attribution: {attr_note}")
 
 
 if __name__ == "__main__":

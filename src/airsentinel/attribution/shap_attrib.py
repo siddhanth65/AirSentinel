@@ -1,23 +1,39 @@
-"""SHAP source attribution on the trained ST-GNN (CLAUDE.md Layer 2 / Week 3).
+"""Source attribution on the trained ST-GNN (CLAUDE.md Layer 2 / Week 3).
 
-Produces per-zone, per-timestep contribution fractions (meteorology / biomass-fire /
-traffic-industry) from REAL SHAP values — never hand-authored (Section 4). Group the
-model's exogenous features into those three buckets and aggregate |SHAP| per bucket.
+Produces per-station/per-cell contribution fractions (meteorology / biomass-fire /
+traffic-industry) from REAL computed feature attributions — never hand-authored (Section 4).
+The raw per-feature magnitudes come from STGNNForecaster.feature_attribution (gradient×input
+saliency over the model's inputs; a SHAP-family local attribution, chosen over exact Shapley
+for robustness on the GRU+GCNConv stack). attribute_cell groups those magnitudes into the
+three source buckets below and normalises them to sum 1.
 """
 from __future__ import annotations
 
 import numpy as np
 
-# Map model feature names -> attribution bucket. Extend as features are added.
+# Map model feature names -> attribution bucket. Names MUST match the ST-GNN feature
+# columns (see models/stgnn.py METEO_FEATURES / SATELLITE_FEATURES / POLLUTANT_FEATURES).
+# Rationale per bucket:
+#   meteorology     -> dispersion drivers (wind, boundary-layer height, temp, RH, pressure, precip)
+#   biomass_fire    -> regional VIIRS active fire (stubble burning) [satellite]
+#   traffic_industry-> combustion tracers measured at stations: NO2 (traffic), CO (traffic),
+#                      SO2 (industry/coal). NO2 is the canonical traffic tracer, so we use the
+#                      station feature rather than redundant TROPOMI NO2.
+# pm25/pm10/o3 and the time encodings are intentionally NOT bucketed: they are the
+# autoregressive/PM signal and diurnal cycle, not a distinguishable emission source.
 FEATURE_BUCKETS = {
     "temp": "meteorology",
-    "wind_speed": "meteorology",
-    "wind_dir": "meteorology",
-    "rh": "meteorology",
+    "rhum": "meteorology",
+    "wspd": "meteorology",
+    "pres": "meteorology",
+    "prcp": "meteorology",
     "blh": "meteorology",
-    "viirs_fire": "biomass_fire",
-    "modis_aod": "biomass_fire",
-    "s5p_no2": "traffic_industry",
+    "wdir_sin": "meteorology",
+    "wdir_cos": "meteorology",
+    "fire": "biomass_fire",
+    "no2": "traffic_industry",
+    "co": "traffic_industry",
+    "so2": "traffic_industry",
 }
 
 

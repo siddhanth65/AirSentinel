@@ -10,6 +10,8 @@ geo:
   bbox: [76.84, 28.40, 77.35, 28.88]
   grid_resolution_km: 1.0
   crs: "EPSG:4326"
+  # Stubble-burning belt NW of Delhi (Punjab + Haryana) for the VIIRS fire signal. [W,S,E,N]
+  fire_region_bbox: [73.8, 28.4, 77.6, 32.6]
 
 # Forecasting targets and horizons (hours).
 forecast:
@@ -67,7 +69,7 @@ model:
   early_stop_patience: 25   # train longer before giving up (was 12)
   device: auto              # auto -> cuda if available else cpu
   use_meteo_features: true  # ERA5 exogenous meteo (Open-Meteo). false -> station-only ablation
-  use_satellite_features: false  # flip true only after core beats baselines
+  use_satellite_features: true   # VIIRS fire feature (FIRMS) -> biomass attribution + fusion
 
 agent:
   model: claude-opus-4-8    # verify current id via /claude-api before shipping

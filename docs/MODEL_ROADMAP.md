@@ -24,16 +24,21 @@ the full-test 72h improvement from +7.3% → **+17.4%** (winter +19.2%).
   leaks "perfect weather" — so our reported gains are operationally honest.
 - **High-pollution-episode RMSE metric + seasonal-naive (weekly) baseline** — shipped as
   the two "cheap wins". The episode metric (PM2.5 > 250 µg/m³) **measured a real weakness**:
-  on severe hours the model is only tied with persistence (+3.6% / −4.2% / +0.6% at
-  24/48/72h). Seasonal-naive turned out far weaker than persistence for Delhi, so
-  persistence stays the baseline to beat. Both are reproducible in `regime_breakdown.md`.
+  on severe hours the model is *below* persistence (−4.2% / −11.5% / −5.2% at 24/48/72h on
+  the current VIIRS-fire model; roughly tied at +3.6 / −4.2 / +0.6 before fire — the fire
+  feature lowers mean MSE while smoothing peaks more). Seasonal-naive is far weaker than
+  persistence for Delhi, so persistence stays the baseline to beat. In `regime_breakdown.md`.
+- **Satellite fusion — VIIRS active fire via NASA FIRMS** (no GEE; free MAP_KEY). Regional
+  daily fire over the Punjab/Haryana stubble belt as an exogenous node feature. Overall RMSE
+  ~neutral (README ablation); its real payoff is the biomass bucket in the gradient-based
+  source attribution. Honestly reported as an accuracy wash that buys attribution.
 
 ## Backlog (Stage 2 — do if Week 3/4 land with time to spare)
 
-**Now evidence-backed top priority:** the episode metric shows the model does NOT beat
-persistence on the severe-AQI hours that matter most for enforcement. The tail-weighted
-loss (item 1) directly targets that gap — it is the single Stage-2 item with a *measured*
-justification, not just literature precedent.
+**Now evidence-backed top priority:** the episode metric shows the model *underperforms*
+persistence on the severe-AQI hours that matter most for enforcement (−4 to −11.5%), and the
+VIIRS-fire fusion widened that gap. The tail-weighted loss (item 1) directly targets it — the
+single Stage-2 item with a *measured* justification, not just literature precedent.
 
 | # | Item | Lives in | Expected | Caveat |
 |---|------|----------|----------|--------|

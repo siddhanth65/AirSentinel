@@ -96,28 +96,9 @@ def main() -> None:
     cfg = load_config()
     horizons = cfg["forecast"]["horizons_h"]
 
-    raw = load_cpcb_kaggle(
-        raw_dir=REPO_ROOT / "data/raw/cpcb_kaggle", city=cfg["project"]["city"]
-    )
-    coord_df = pd.DataFrame(
-        [{"station_id": k, "lat": v[0], "lon": v[1]} for k, v in DELHI_STATION_COORDS.items()]
-    )
-    raw = raw.drop(columns=["lat", "lon"], errors="ignore").merge(coord_df, on="station_id", how="left")
-    df = clean_measurements(
-        raw, target_col="pm25",
-        invalid_values=cfg["data"]["invalid_values"],
-        max_gap_interp_h=cfg["data"]["max_gap_interp_h"],
-    )
-
-    # meteo must match training feature set or the checkpoint won't load cleanly
-    from airsentinel.data.meteo import load_meteo, attach_meteo
-    meteo = load_meteo(
-        coord_df,
-        start_date=str(cfg["data"]["history_start"])[:10],
-        end_date=str(cfg["data"]["history_end"])[:10],
-        cache_dir=REPO_ROOT / "data/raw/meteo",
-    )
-    df = attach_meteo(df, meteo)
+    # shared loader -> same feature set as training (meteo + optional fire per config flags)
+    from airsentinel.data.pipeline import load_feature_frame
+    df, coord_df = load_feature_frame(cfg, REPO_ROOT)
 
     train_df, test_full = temporal_split(df, cfg["split"]["split_date"])
     model = load_model()

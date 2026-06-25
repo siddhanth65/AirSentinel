@@ -23,9 +23,12 @@ from torch_geometric.nn import GCNConv
 POLLUTANT_FEATURES = ["pm25", "pm10", "no2", "so2", "co", "o3"]
 # ERA5 exogenous meteo (Open-Meteo). wdir encoded sin/cos. See data/meteo.py.
 METEO_FEATURES = ["temp", "rhum", "wspd", "pres", "prcp", "blh", "wdir_sin", "wdir_cos"]
+# Satellite exogenous: regional VIIRS active-fire (biomass-burning signal). See data/satellite.py.
+SATELLITE_FEATURES = ["fire"]
 # z-scored continuous group, pulled from the df in _to_wide; pm25 stays index 0.
-# Meteo cols only used if present in the df (synthetic/station-only data still works).
-FEATURES = POLLUTANT_FEATURES + METEO_FEATURES
+# Each group is used only if its columns are present in the df, so synthetic / station-only /
+# no-satellite data still works (the checkpoint records which features were active at train).
+FEATURES = POLLUTANT_FEATURES + METEO_FEATURES + SATELLITE_FEATURES
 # time encodings added in _add_time_features: hour_sin, hour_cos, doy_sin, doy_cos
 TIME_FEATURES = ["hour_sin", "hour_cos", "doy_sin", "doy_cos"]
 ALL_FEATURES = FEATURES + TIME_FEATURES   # pm25 is index 0
@@ -181,6 +184,7 @@ class STGNNForecaster:
 
         # filled in fit():
         self._station_ids: list[str] = []
+        self._feat_names: list[str] = []      # continuous feature order (set in _to_wide)
         self._mean: np.ndarray | None = None  # [1, N, n_pollutant_features]
         self._std:  np.ndarray | None = None
         self._edge_index: torch.Tensor | None = None
@@ -198,6 +202,7 @@ class STGNNForecaster:
         m = cls(graph=ck["graph"], cfg=ck["cfg"])
         m.device = torch.device(device)
         m._station_ids = ck["station_ids"]
+        m._feat_names = ck.get("feature_names", [])  # back-compat: empty for pre-attribution ckpts
         m._mean = ck["mean"]
         m._std = ck["std"]
         m.horizons_h = ck["horizons_h"]
@@ -227,6 +232,7 @@ class STGNNForecaster:
         _add_time_features so mean/std normalization applies only to pollutants.
         """
         feats = [f for f in FEATURES if f in df.columns]
+        self._feat_names = feats              # remember active continuous features (for attribution)
         sids  = sorted(df["station_id"].unique())
         N     = len(sids)
         F     = len(feats)
@@ -518,3 +524,63 @@ class STGNNForecaster:
                 out[h][row_i] = pred_norm * std_pm25[node_i] + mean_pm25[node_i]
 
         return out
+
+    def feature_attribution(
+        self,
+        train_df: pd.DataFrame,
+        test_df: pd.DataFrame,
+        issue_datetime,
+        horizons_h: list[int],
+    ) -> dict[str, dict[int, dict[str, float]]]:
+        """Per-station, per-horizon feature attribution at one issue time.
+
+        The issue time is the input-window END (the replay 'now'); the h-horizon prediction
+        is for issue_time + h. For each station node we backprop that prediction w.r.t. the
+        input window and aggregate |grad * input| over the lookback for each continuous
+        feature channel. Returns {station_id: {h: {feature_name: importance}}}, which
+        attribution.shap_attrib.attribute_cell folds into the meteorology/biomass/traffic
+        buckets.
+
+        Method: gradient x input local attribution (saliency), not exact Shapley values --
+        chosen for robustness on the GRU+GCNConv stack. Honest to label 'gradient-based'.
+        """
+        if self._model is None:
+            raise RuntimeError("Call fit()/load_checkpoint() before feature_attribution().")
+        issue_ts = pd.Timestamp(issue_datetime)
+
+        combined = pd.concat([train_df, test_df], ignore_index=True)
+        combined_model = combined[combined["station_id"].isin(set(self._station_ids))]
+        arr_full, inf_sids, t_full = self._to_wide(combined_model)  # also sets self._feat_names
+        arr_norm = (arr_full - self._mean) / self._std
+        arr_nt = np.nan_to_num(_add_time_features(arr_norm, t_full), nan=0.0)
+        t_map = {t: i for i, t in enumerate(t_full)}
+
+        pos = t_map.get(issue_ts)
+        if pos is None or pos < self.T_in - 1:
+            raise ValueError(f"issue time {issue_ts} absent / insufficient lookback ({self.T_in}h)")
+
+        feat_names = list(self._feat_names) + TIME_FEATURES
+        n_cont = len(self._feat_names)
+
+        x_np = arr_nt[pos - self.T_in + 1 : pos + 1]            # [T_in, N, F]
+        x = torch.tensor(x_np, dtype=torch.float32, device=self.device).unsqueeze(0)
+        x.requires_grad_(True)
+
+        self._model.eval()
+        out = self._model(x, self._edge_index, self._edge_weight)  # [1, n_h, N]
+
+        result: dict[str, dict[int, dict[str, float]]] = {}
+        for h in horizons_h:
+            h_idx = self.horizons_h.index(h)
+            for j, sid in enumerate(inf_sids):
+                if x.grad is not None:
+                    x.grad = None
+                out[0, h_idx, j].backward(retain_graph=True)
+                with torch.no_grad():
+                    g = x.grad[0, :, j, :n_cont]                # [T_in, n_cont]
+                    xi = x[0, :, j, :n_cont]
+                    imp = (g.abs() * xi.abs()).sum(dim=0)       # [n_cont]
+                result.setdefault(sid, {})[h] = {
+                    feat_names[k]: float(imp[k]) for k in range(n_cont)
+                }
+        return result
