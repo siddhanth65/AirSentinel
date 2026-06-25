@@ -31,9 +31,18 @@ def idw_to_grid(
 
     Returns an array shaped like lat_grid with interpolated forecast values.
     """
+    station_lat = np.asarray(station_lat, dtype=float)
+    station_lon = np.asarray(station_lon, dtype=float)
+    station_vals = np.asarray(station_vals, dtype=float)
+    # drop stations with no forecast this horizon, else a single NaN poisons every cell
+    keep = ~np.isnan(station_vals)
+    station_lat, station_lon, station_vals = station_lat[keep], station_lon[keep], station_vals[keep]
+
     flat_lat = lat_grid.ravel()
     flat_lon = lon_grid.ravel()
-    out = np.empty(flat_lat.shape, dtype=float)
+    out = np.full(flat_lat.shape, np.nan, dtype=float)
+    if station_vals.size == 0:
+        return out.reshape(lat_grid.shape)
     for idx in range(flat_lat.size):
         d = np.sqrt((station_lat - flat_lat[idx]) ** 2 + (station_lon - flat_lon[idx]) ** 2)
         if np.any(d < 1e-9):

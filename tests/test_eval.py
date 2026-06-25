@@ -10,7 +10,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from airsentinel.eval.metrics import rmse, mae, pct_improvement  # noqa: E402
+from airsentinel.eval.metrics import rmse, mae, episode_rmse, pct_improvement  # noqa: E402
 from airsentinel.eval.harness import temporal_split  # noqa: E402
 
 
@@ -31,6 +31,19 @@ def test_metrics_ignore_nan():
 def test_pct_improvement_sign():
     # model error lower than baseline -> positive improvement
     assert pct_improvement(10.0, 6.0) == pytest.approx(40.0)
+
+
+def test_episode_rmse_only_scores_high_hours():
+    yt = np.array([10.0, 300.0, 20.0, 400.0])   # two hours above the 250 threshold
+    yp = np.array([10.0, 290.0, 999.0, 380.0])  # the calm-hour error (999) must be ignored
+    # only positions 1 and 3 count: errors 10 and 20 -> rmse = sqrt((100+400)/2)
+    assert episode_rmse(yt, yp, threshold=250.0) == pytest.approx(np.sqrt(250.0))
+
+
+def test_episode_rmse_nan_when_no_episode():
+    yt = np.array([10.0, 20.0, 30.0])
+    yp = np.array([11.0, 19.0, 33.0])
+    assert np.isnan(episode_rmse(yt, yp, threshold=250.0))
 
 
 def test_temporal_split_is_ordered():

@@ -26,7 +26,11 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from airsentinel.config import load_config, resolve_path  # noqa: E402
-from airsentinel.baselines import PersistenceForecaster, ARIMAForecaster  # noqa: E402
+from airsentinel.baselines import (  # noqa: E402
+    PersistenceForecaster,
+    SeasonalNaiveForecaster,
+    ARIMAForecaster,
+)
 from airsentinel.eval import temporal_split, evaluate_forecaster, benchmark_table  # noqa: E402
 
 
@@ -110,6 +114,12 @@ def main() -> None:
 
     results = []
     results.append(evaluate_forecaster(PersistenceForecaster(), train, test, horizons, target))
+    season_h = cfg.get("baselines", {}).get("seasonal_naive_h", 168)
+    results.append(
+        evaluate_forecaster(
+            SeasonalNaiveForecaster(season_h=season_h), train, test, horizons, target
+        )
+    )
     try:
         results.append(
             evaluate_forecaster(

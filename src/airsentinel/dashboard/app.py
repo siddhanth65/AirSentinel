@@ -11,6 +11,7 @@ Keep this minimal until the core pipeline is done. A clear scoreboard beats a fa
 """
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pandas as pd
@@ -20,8 +21,48 @@ try:
 except ImportError:  # allow import without streamlit installed
     st = None
 
+try:
+    import pydeck as pdk
+except ImportError:
+    pdk = None
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 BENCHMARK_CSV = REPO_ROOT / "outputs" / "benchmarks" / "benchmark_table.csv"
+LAYER2_JSON = REPO_ROOT / "outputs" / "layer2_sample.json"
+
+# import the single source of truth for AQI colours/bands
+import sys
+sys.path.insert(0, str(REPO_ROOT / "src"))
+from airsentinel.aqi import pm25_to_color  # noqa: E402
+
+
+def _load_layer2() -> dict | None:
+    if not LAYER2_JSON.exists():
+        return None
+    return json.loads(LAYER2_JSON.read_text(encoding="utf-8"))
+
+
+def render_grid_map(layer2: dict, horizon_h: int) -> None:
+    """ScatterplotLayer of the IDW forecast grid for one horizon, coloured by AQI band."""
+    cells = [c for c in layer2["cells"] if c["horizon_h"] == horizon_h and c["forecast_pm25"] is not None]
+    if not cells:
+        st.info(f"No grid cells for {horizon_h}h.")
+        return
+    df = pd.DataFrame(cells)
+    df["color"] = df["forecast_pm25"].map(pm25_to_color)
+    view = pdk.ViewState(latitude=float(df["lat"].mean()), longitude=float(df["lon"].mean()), zoom=9.2)
+    layer = pdk.Layer(
+        "ScatterplotLayer",
+        data=df,
+        get_position="[lon, lat]",
+        get_fill_color="color",
+        get_radius=450,
+        opacity=0.6,
+        pickable=True,
+    )
+    tooltip = {"text": "{zone_id}\nPM2.5: {forecast_pm25} ug/m3\n{forecast_aqi_category}"}
+    st.pydeck_chart(pdk.Deck(layers=[layer], initial_view_state=view, tooltip=tooltip,
+                             map_style="road"))
 
 
 def main() -> None:
@@ -39,11 +80,28 @@ def main() -> None:
     else:
         st.info("Run `python scripts/run_baselines.py` to generate the benchmark table.")
 
-    # 2-4) TODO(Week3-4): map grid (pydeck), zone attribution, agent panel.
+    # 2) Forecast grid map — Layer 2 IDW output.
     st.header("2 · Forecast grid map")
-    st.info("TODO(Week3): render 1km IDW forecast grid over Delhi with pydeck.")
+    layer2 = _load_layer2()
+    if layer2 is None:
+        st.info("Run `python scripts/build_layer2.py` to generate `outputs/layer2_sample.json`.")
+    elif pdk is None:
+        st.info("pip install pydeck to render the map.")
+    else:
+        if layer2.get("is_simulated_replay"):
+            st.caption(f"Replayed snapshot — forecasts issued at **{layer2['generated_for_datetime']}** "
+                       "(historical replay, not a live feed).")
+        horizons = sorted({c["horizon_h"] for c in layer2["cells"]})
+        h = st.radio("Forecast horizon", horizons, format_func=lambda x: f"{x}h", horizontal=True)
+        render_grid_map(layer2, h)
+        # CPCB AQI legend
+        st.caption("AQI bands: " + " · ".join(
+            f"{k}" for k in ["Good", "Satisfactory", "Moderate", "Poor", "Very Poor", "Severe"]))
+
+    # 3-4) TODO: attribution + agent panels.
     st.header("3 · Source attribution")
-    st.info("TODO(Week3): SHAP buckets for the selected zone.")
+    st.info("Attribution is deferred until source signals (VIIRS fire / TROPOMI NO2) are wired — "
+            "a null split is shown rather than a fabricated one (Hard Constraint #3).")
     st.header("4 · Agent: enforcement + advisory")
     st.info("TODO(Week4): grounded ranking + bilingual advisory with citations.")
 

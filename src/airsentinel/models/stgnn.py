@@ -20,10 +20,15 @@ from torch.utils.data import Dataset, DataLoader
 from torch_geometric.nn import GCNConv
 
 
-FEATURES = ["pm25", "pm10", "no2", "so2", "co", "o3"]
+POLLUTANT_FEATURES = ["pm25", "pm10", "no2", "so2", "co", "o3"]
+# ERA5 exogenous meteo (Open-Meteo). wdir encoded sin/cos. See data/meteo.py.
+METEO_FEATURES = ["temp", "rhum", "wspd", "pres", "prcp", "blh", "wdir_sin", "wdir_cos"]
+# z-scored continuous group, pulled from the df in _to_wide; pm25 stays index 0.
+# Meteo cols only used if present in the df (synthetic/station-only data still works).
+FEATURES = POLLUTANT_FEATURES + METEO_FEATURES
 # time encodings added in _add_time_features: hour_sin, hour_cos, doy_sin, doy_cos
 TIME_FEATURES = ["hour_sin", "hour_cos", "doy_sin", "doy_cos"]
-ALL_FEATURES = FEATURES + TIME_FEATURES   # 10 total; pm25 is index 0
+ALL_FEATURES = FEATURES + TIME_FEATURES   # pm25 is index 0
 
 
 class _STGCN(nn.Module):
@@ -45,6 +50,15 @@ class _STGCN(nn.Module):
         self.spatial = GCNConv(hidden_dim, hidden_dim)
         self.norm = nn.LayerNorm(hidden_dim)
         self.heads = nn.ModuleList([nn.Linear(hidden_dim, 1) for _ in range(n_horizons)])
+        # zero-init heads so the correction starts at 0 -> model begins as exact persistence
+        for head in self.heads:
+            nn.init.zeros_(head.weight)
+            nn.init.zeros_(head.bias)
+        # LEARNABLE PER-HORIZON PERSISTENCE GATE. out = gate_h * last_pm25 + correction.
+        # Init 1.0 -> model starts as exact persistence; training is free to SHRINK the
+        # gate at long horizons (where the stale last value is a weak prior) while keeping
+        # it ~1.0 at 24h. Fixes the 72h regression from a hard residual anchor.
+        self.persistence_gate = nn.Parameter(torch.ones(n_horizons))
 
     def forward(
         self,
@@ -55,12 +69,19 @@ class _STGCN(nn.Module):
         B, T, N, F = x.shape
         H = self.hidden_dim
 
+        # RESIDUAL BASELINE: the last observed (normalized) pm25 per node.
+        # The model predicts a CORRECTION on top of this persistence value, so at
+        # initialization (heads ~0) the network *is* persistence and can only learn
+        # to improve on it. This is the inductive bias that lets us beat persistence
+        # at short horizons where the last value dominates.
+        last_pm25 = x[:, -1, :, 0]                       # [B, N]
+
         # Feature projection
         x = self.input_proj(x)                          # [B, T, N, H]
 
         # Temporal GRU: process each node independently
         x = x.permute(0, 2, 1, 3).reshape(B * N, T, H) # [B*N, T, H]
-        _, h_n = self.gru(x)                            # h_n: [2, B*N, H]
+        _, h_n = self.gru(x)                            # h_n: [num_layers, B*N, H]
         h = h_n[-1]                                     # [B*N, H]
 
         # Tile edge_index for batch of B graphs
@@ -75,10 +96,12 @@ class _STGCN(nn.Module):
         h = self.norm(torch.relu(h))
         h = h.view(B, N, H)              # [B, N, H]
 
-        # Per-horizon output heads
-        out = torch.stack(
+        # Per-horizon heads predict a CORRECTION; add the GATED persistence baseline.
+        corrections = torch.stack(
             [head(h).squeeze(-1) for head in self.heads], dim=1
         )  # [B, n_horizons, N]
+        gate = self.persistence_gate.view(1, -1, 1)       # [1, n_horizons, 1]
+        out = gate * last_pm25.unsqueeze(1) + corrections # [B,n_h,N]
         return out
 
 
@@ -148,6 +171,7 @@ class STGNNForecaster:
         self.epochs     = int(self.cfg.get("epochs", 100))
         self.lr         = float(self.cfg.get("lr", 1e-3))
         self.batch_size = int(self.cfg.get("batch_size", 32))
+        self.early_stop_patience = int(self.cfg.get("early_stop_patience", 12))
 
         device_cfg = self.cfg.get("device", "auto")
         if device_cfg == "auto":
@@ -161,6 +185,34 @@ class STGNNForecaster:
         self._std:  np.ndarray | None = None
         self._edge_index: torch.Tensor | None = None
         self._edge_weight: torch.Tensor | None = None
+
+    @classmethod
+    def load_checkpoint(cls, path, device: str = "cpu") -> "STGNNForecaster":
+        """Rebuild a ready-to-predict forecaster from a saved training checkpoint.
+
+        Defaults to CPU: inference over 38 stations is trivial, never contends with a
+        training run for the 4GB GPU, and lets a judge reproduce forecasts without any
+        GPU. Used by diagnose.py, build_layer2.py and the dashboard.
+        """
+        ck = torch.load(path, weights_only=False)
+        m = cls(graph=ck["graph"], cfg=ck["cfg"])
+        m.device = torch.device(device)
+        m._station_ids = ck["station_ids"]
+        m._mean = ck["mean"]
+        m._std = ck["std"]
+        m.horizons_h = ck["horizons_h"]
+        m._build_edge_tensors(m._station_ids)
+        # in_channels = continuous features stored in mean + time encodings (robust to
+        # whether meteo features were present at train time).
+        in_channels = m._mean.shape[-1] + len(TIME_FEATURES)
+        m._model = _STGCN(
+            in_channels=in_channels,
+            hidden_dim=m.hidden_dim,
+            n_horizons=len(m.horizons_h),
+        ).to(m.device)
+        m._model.load_state_dict(ck["model_state"])
+        m._model.eval()
+        return m
 
     # ------------------------------------------------------------------ #
     # Internal helpers                                                     #
@@ -250,10 +302,12 @@ class STGNNForecaster:
         train_df: pd.DataFrame,
         horizons_h: list[int] | None = None,
         val_fraction: float = 0.15,
-        early_stop_patience: int = 12,
+        early_stop_patience: int | None = None,
     ) -> "STGNNForecaster":
         if horizons_h is None:
             horizons_h = [24, 48, 72]
+        if early_stop_patience is None:
+            early_stop_patience = self.early_stop_patience
         self.horizons_h = horizons_h
 
         print(f"[stgnn] fit on {len(train_df):,} rows | device={self.device} | "

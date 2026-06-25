@@ -55,15 +55,18 @@ graph:
 
 baselines:
   arima_order: [2, 0, 2]    # fixed order fallback; auto-search if time permits
+  seasonal_naive_h: 168     # weekly season for the seasonal-naive baseline (must be >= max horizon)
 
 model:
   type: stgcn               # stgcn | graph_wavenet
-  hidden_dim: 64
+  hidden_dim: 128           # larger capacity (VRAM available, ~4GB free)
   input_window_h: 72        # lookback used to predict the horizon
-  epochs: 100
+  epochs: 150
   lr: 0.001
-  batch_size: 16          # reduced from 32; AMP halves VRAM further
+  batch_size: 64            # larger batch -> faster, smoother gradients
+  early_stop_patience: 25   # train longer before giving up (was 12)
   device: auto              # auto -> cuda if available else cpu
+  use_meteo_features: true  # ERA5 exogenous meteo (Open-Meteo). false -> station-only ablation
   use_satellite_features: false  # flip true only after core beats baselines
 
 agent:

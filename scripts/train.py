@@ -77,6 +77,20 @@ def main() -> None:
         invalid_values=cfg["data"]["invalid_values"],
         max_gap_interp_h=cfg["data"]["max_gap_interp_h"],
     )
+
+    # --- Attach ERA5 meteorology (exogenous physical drivers; CLAUDE.md Layer 1) ---
+    if cfg.get("model", {}).get("use_meteo_features", True):
+        from airsentinel.data.meteo import load_meteo, attach_meteo
+        meteo = load_meteo(
+            coord_df,
+            start_date=str(cfg["data"]["history_start"])[:10],
+            end_date=str(cfg["data"]["history_end"])[:10],
+            cache_dir=resolve_path(cfg, f"{cfg['data']['raw_dir']}/meteo"),
+        )
+        df = attach_meteo(df, meteo)
+    else:
+        print("[train] use_meteo_features=false -> station-only ablation (no meteo)")
+
     train_df, test_df = temporal_split(df, cfg["split"]["split_date"])
     print(f"[train] train={len(train_df):,} rows  test={len(test_df):,} rows")
 
@@ -143,11 +157,15 @@ def main() -> None:
     BENCHMARK_CSV.parent.mkdir(parents=True, exist_ok=True)
     tbl.to_csv(BENCHMARK_CSV, index=False)
 
-    md_lines = ["# AirSentinel — Baseline Scoreboard\n",
+    meteo_on = cfg.get("model", {}).get("use_meteo_features", True)
+    md_lines = ["# AirSentinel -- Forecast Scoreboard (full test window)\n",
                 f"Data: CPCB Delhi 2015-2020 ({cfg['project']['city']}), "
-                f"temporal split at {cfg['split']['split_date']}\n",
+                f"temporal split at {cfg['split']['split_date']} "
+                f"(ERA5 meteo fusion: {'on' if meteo_on else 'off'}).",
+                "Improvement = RMSE reduction vs persistence. See "
+                "`regime_breakdown.md` (winter / COVID) and `meteo_ablation.md`.\n",
                 tbl.to_markdown(index=False), "\n"]
-    BENCHMARK_MD.write_text("\n".join(md_lines))
+    BENCHMARK_MD.write_text("\n".join(md_lines), encoding="utf-8")
 
     print(f"\n=== UPDATED SCOREBOARD ===")
     print(tbl.to_string(index=False))

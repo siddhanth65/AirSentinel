@@ -34,7 +34,9 @@ class GridCellForecast:
     horizon_h: int
     forecast_pm25: float
     forecast_aqi_category: str
-    attribution: SourceAttribution
+    # None = attribution deferred (no source signals wired yet). NEVER fabricate it
+    # (Hard Constraint #3) -- a null here is honest; an invented split would not be.
+    attribution: SourceAttribution | None = None
     uncertainty: float | None = None  # optional; include if model exposes it
 
     def to_dict(self) -> dict:
@@ -60,10 +62,77 @@ class Layer2Output:
         return json.dumps(payload, indent=indent)
 
 
-def build_layer2_json(*args, **kwargs) -> str:
-    """Assemble Layer2Output from gridded forecasts + SHAP attributions (Week 3).
+def build_layer2_json(
+    *,
+    city: str,
+    target_datetime: str,
+    horizons_h: list[int],
+    station_lat,
+    station_lon,
+    station_forecasts: dict[int, "object"],
+    bbox: list[float],
+    resolution_km: float = 1.0,
+    idw_power: float = 2.0,
+    is_simulated_replay: bool = True,
+    attribution_fn=None,
+    indent: int = 2,
+) -> str:
+    """Assemble the Layer 2 JSON from per-station forecasts (CLAUDE.md Layer 2 / Week 3).
 
-    TODO(Week3): wire grid.interpolate output + attribution.shap_attrib output into
-    GridCellForecast records, then serialize. Keep is_simulated_replay accurate.
+    For each horizon, IDW-interpolate the station forecasts onto a ~`resolution_km` grid
+    over `bbox`, then emit one GridCellForecast per (cell, horizon) with its CPCB AQI
+    category.
+
+    `station_forecasts` maps horizon_h -> array of PM2.5 (one per station, aligned with
+    `station_lat`/`station_lon`). `attribution_fn(zone_id, lat, lon, horizon_h)` may return
+    a SourceAttribution; if it is None (the default) attribution is left null -- honest
+    deferral, never a fabricated split (Hard Constraint #3).
     """
-    raise NotImplementedError("Assemble Layer 2 JSON from grid + SHAP outputs (Week 3).")
+    import numpy as np
+
+    from ..aqi import pm25_to_aqi_category
+    from ..grid.interpolate import idw_to_grid, make_grid
+
+    station_lat = np.asarray(station_lat, dtype=float)
+    station_lon = np.asarray(station_lon, dtype=float)
+    lat_grid, lon_grid = make_grid(bbox, resolution_km)
+
+    grids = {
+        h: idw_to_grid(
+            station_lat, station_lon, np.asarray(station_forecasts[h], dtype=float),
+            lat_grid, lon_grid, power=idw_power,
+        )
+        for h in horizons_h
+    }
+
+    out = Layer2Output(
+        city=city,
+        generated_for_datetime=target_datetime,
+        is_simulated_replay=is_simulated_replay,
+    )
+    rows, cols = lat_grid.shape
+    for i in range(rows):
+        for j in range(cols):
+            lat = float(lat_grid[i, j])
+            lon = float(lon_grid[i, j])
+            zone_id = f"g{i:02d}_{j:02d}"
+            for h in horizons_h:
+                raw_val = float(grids[h][i, j])
+                # round first, then derive the category from the SAME stored value so the
+                # (forecast_pm25, forecast_aqi_category) pair is always self-consistent.
+                val = None if np.isnan(raw_val) else round(raw_val, 1)
+                attr = attribution_fn(zone_id, lat, lon, h) if attribution_fn else None
+                out.cells.append(
+                    GridCellForecast(
+                        zone_id=zone_id,
+                        lat=round(lat, 5),
+                        lon=round(lon, 5),
+                        horizon_h=h,
+                        forecast_pm25=val,
+                        forecast_aqi_category=pm25_to_aqi_category(
+                            float("nan") if val is None else val
+                        ),
+                        attribution=attr,
+                    )
+                )
+    return out.to_json(indent=indent)

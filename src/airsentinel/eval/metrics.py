@@ -31,6 +31,26 @@ def mae(y_true: np.ndarray, y_pred: np.ndarray) -> float:
     return float(np.mean(np.abs(yt - yp)))
 
 
+def episode_rmse(
+    y_true: np.ndarray, y_pred: np.ndarray, threshold: float = 250.0
+) -> float:
+    """RMSE restricted to high-pollution episode hours (y_true > threshold µg/m³).
+
+    Delhi's decision-relevant failures are the severe-AQI peaks (PM2.5 > 250 is the
+    'Severe' band of India's national AQI), where naive persistence misses worst.
+    Reported alongside overall RMSE so the benchmark reflects the hours that matter
+    for enforcement, not just the easy calm days (CLAUDE.md Section 7).
+
+    Returns NaN if no observation in the window exceeds the threshold.
+    """
+    yt, yp = _align(y_true, y_pred)
+    mask = yt > threshold
+    if not mask.any():
+        return float("nan")
+    e = yt[mask] - yp[mask]
+    return float(np.sqrt(np.mean(e ** 2)))
+
+
 def pct_improvement(baseline_error: float, model_error: float) -> float:
     """% reduction in error vs a baseline. Positive = model is better.
 
