@@ -12,17 +12,23 @@ from dataclasses import asdict, dataclass, field
 
 @dataclass
 class SourceAttribution:
-    """Per-cell breakdown from SHAP on the model's exogenous features. Fractions sum ~1.0."""
+    """Per-cell source breakdown from gradient-based attribution. Fractions sum ~1.0.
+
+    `confidence` in [0,1] is an MC-dropout agreement score (1 = the buckets were stable across
+    dropout samples; low = the split is uncertain). None if not computed.
+    """
     meteorology: float
     biomass_fire: float
     traffic_industry: float
+    confidence: float | None = None
 
     def normalized(self) -> "SourceAttribution":
         total = self.meteorology + self.biomass_fire + self.traffic_industry
         if total <= 0:
             return self
         return SourceAttribution(
-            self.meteorology / total, self.biomass_fire / total, self.traffic_industry / total
+            self.meteorology / total, self.biomass_fire / total,
+            self.traffic_industry / total, self.confidence,
         )
 
 

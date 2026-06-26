@@ -110,13 +110,26 @@ def main() -> None:
     if not args.no_attribution:
         from airsentinel.attribution.shap_attrib import attribute_cell
         from airsentinel.attribution.schema import SourceAttribution
-        raw = model.feature_attribution(train_df, test_df, t_issue, horizons)  # {sid:{h:{feat:imp}}}
+        # MC-dropout: sample the attribution K times with GRU dropout on -> mean buckets +
+        # a confidence = agreement across samples (1 - 2*mean bucket std, clamped).
+        K = 8
+        samples: dict[int, dict[str, list]] = {h: {} for h in horizons}
+        for _ in range(K):
+            raw = model.feature_attribution(train_df, test_df, t_issue, horizons, mc_dropout=True)
+            for s, perh in raw.items():
+                for h, feats in perh.items():
+                    b = attribute_cell(feats)
+                    samples[h].setdefault(s, []).append(
+                        (b["meteorology"], b["biomass_fire"], b["traffic_industry"])
+                    )
         station_attr: dict[int, dict[str, SourceAttribution]] = {h: {} for h in horizons}
-        for s, perh in raw.items():
-            for h, feats in perh.items():
-                b = attribute_cell(feats)
+        for h in horizons:
+            for s, vecs in samples[h].items():
+                arr = np.asarray(vecs)                       # [K, 3]
+                mean = arr.mean(axis=0)
+                conf = max(0.0, min(1.0, 1.0 - 2.0 * float(arr.std(axis=0).mean())))
                 station_attr[h][s] = SourceAttribution(
-                    b["meteorology"], b["biomass_fire"], b["traffic_industry"]
+                    float(mean[0]), float(mean[1]), float(mean[2]), round(conf, 3)
                 )
         slat = station_lat; slon = station_lon  # canonical order == sid_order
 
@@ -131,10 +144,12 @@ def main() -> None:
         for h in horizons:
             for key in ("meteorology", "biomass_fire", "traffic_industry"):
                 means[h][key] = float(_np.mean([getattr(a.normalized(), key) for a in station_attr[h].values()]))
-        attr_note = ("gradient-based; buckets = mean across stations | "
+            means[h]["confidence"] = float(_np.mean([a.confidence for a in station_attr[h].values()]))
+        attr_note = ("gradient-based + MC-dropout confidence | "
                      + " | ".join(f"{h}h {means[h]['meteorology']:.0%}met/"
                                   f"{means[h]['biomass_fire']:.0%}fire/"
-                                  f"{means[h]['traffic_industry']:.0%}traffic" for h in horizons)
+                                  f"{means[h]['traffic_industry']:.0%}traffic"
+                                  f" (conf {means[h]['confidence']:.2f})" for h in horizons)
                      + ("" if fire_active else "  [fire feature OFF -> biomass 0; retrain w/ FIRMS_MAP_KEY]"))
 
     js = build_layer2_json(

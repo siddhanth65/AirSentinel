@@ -106,7 +106,8 @@ def test_build_layer2_json_uses_attribution_fn_when_given():
         attribution_fn=attr_fn,
     )
     payload = json.loads(js)
-    assert all(c["attribution"] == {"meteorology": 0.5, "biomass_fire": 0.3, "traffic_industry": 0.2}
+    assert all(c["attribution"] == {"meteorology": 0.5, "biomass_fire": 0.3,
+                                    "traffic_industry": 0.2, "confidence": None}
                for c in payload["cells"])
 
 

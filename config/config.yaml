@@ -70,6 +70,7 @@ model:
   device: auto              # auto -> cuda if available else cpu
   use_meteo_features: true  # ERA5 exogenous meteo (Open-Meteo). false -> station-only ablation
   use_satellite_features: true   # VIIRS fire feature (FIRMS) -> biomass attribution + fusion
+  tail_loss_beta: 1.0       # upweight high-pollution targets (fix severe-hour episode RMSE). 0 = plain MSE
 
 agent:
   model: claude-opus-4-8    # verify current id via /claude-api before shipping

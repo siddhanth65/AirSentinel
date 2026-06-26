@@ -175,6 +175,9 @@ class STGNNForecaster:
         self.lr         = float(self.cfg.get("lr", 1e-3))
         self.batch_size = int(self.cfg.get("batch_size", 32))
         self.early_stop_patience = int(self.cfg.get("early_stop_patience", 12))
+        # Tail-weighted loss: upweight high-pollution targets so the model stops smoothing the
+        # severe-hour peaks (the enforcement-relevant >250 band). 0 = plain MSE. See MODEL_ROADMAP.
+        self.tail_loss_beta = float(self.cfg.get("tail_loss_beta", 0.0))
 
         device_cfg = self.cfg.get("device", "auto")
         if device_cfg == "auto":
@@ -218,6 +221,20 @@ class STGNNForecaster:
         m._model.load_state_dict(ck["model_state"])
         m._model.eval()
         return m
+
+    def _weighted_mse(self, pred: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
+        """MSE, optionally upweighting high-pollution targets (tail-weighted loss).
+
+        Targets are z-scored pm25, so a high positive value == a high-pollution hour. With
+        beta>0 the per-element weight is 1 + beta*relu(y): plain MSE on calm hours, up to
+        ~(1+beta*z) on severe peaks -> the model is penalised more for under-predicting
+        spikes, directly targeting the episode-RMSE gap. beta=0 recovers plain MSE.
+        """
+        se = (pred - y) ** 2
+        if self.tail_loss_beta > 0:
+            w = 1.0 + self.tail_loss_beta * torch.relu(y)
+            return torch.mean(w * se)
+        return torch.mean(se)
 
     # ------------------------------------------------------------------ #
     # Internal helpers                                                     #
@@ -385,7 +402,7 @@ class STGNNForecaster:
                 opt.zero_grad(set_to_none=True)
                 with torch.amp.autocast("cuda", enabled=use_amp):
                     pred = self._model(x_b, self._edge_index, self._edge_weight)
-                    loss = torch.mean((pred - y_b) ** 2)
+                    loss = self._weighted_mse(pred, y_b)
                 if use_amp:
                     scaler.scale(loss).backward()
                     scaler.unscale_(opt)
@@ -409,7 +426,7 @@ class STGNNForecaster:
                         x_b = x_b.to(self.device, non_blocking=True)
                         y_b = y_b.to(self.device, non_blocking=True)
                         pred = self._model(x_b, self._edge_index, self._edge_weight)
-                        val_losses.append(torch.mean((pred - y_b) ** 2).item())
+                        val_losses.append(self._weighted_mse(pred, y_b).item())
                 val_loss = float(np.mean(val_losses))
                 sched.step(val_loss)
             else:
@@ -531,8 +548,13 @@ class STGNNForecaster:
         test_df: pd.DataFrame,
         issue_datetime,
         horizons_h: list[int],
+        mc_dropout: bool = False,
     ) -> dict[str, dict[int, dict[str, float]]]:
         """Per-station, per-horizon feature attribution at one issue time.
+
+        With `mc_dropout=True` the GRU dropout stays active, so repeated calls draw different
+        masks -> sampling the same window K times yields a distribution over the attribution,
+        whose spread is an uncertainty/confidence estimate (see build_layer2.py).
 
         The issue time is the input-window END (the replay 'now'); the h-horizon prediction
         is for issue_time + h. For each station node we backprop that prediction w.r.t. the
@@ -566,7 +588,8 @@ class STGNNForecaster:
         x = torch.tensor(x_np, dtype=torch.float32, device=self.device).unsqueeze(0)
         x.requires_grad_(True)
 
-        self._model.eval()
+        # eval() = deterministic; train() keeps GRU dropout on for MC-dropout sampling
+        self._model.train() if mc_dropout else self._model.eval()
         out = self._model(x, self._edge_index, self._edge_weight)  # [1, n_h, N]
 
         result: dict[str, dict[int, dict[str, float]]] = {}
