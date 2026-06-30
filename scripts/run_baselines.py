@@ -30,6 +30,7 @@ from airsentinel.baselines import (  # noqa: E402
     PersistenceForecaster,
     SeasonalNaiveForecaster,
     ARIMAForecaster,
+    DLinearForecaster,
 )
 from airsentinel.eval import temporal_split, evaluate_forecaster, benchmark_table  # noqa: E402
 
@@ -130,6 +131,12 @@ def main() -> None:
     except ImportError as e:
         print(f"[run_baselines] SKIPPING ARIMA baseline: {e}")
         print("[run_baselines] (install statsmodels to include it - required before reporting)")
+
+    # DLinear (AAAI'23) — strong simple baseline; closed-form ridge, no GPU
+    win = cfg.get("model", {}).get("input_window_h", 72)
+    results.append(
+        evaluate_forecaster(DLinearForecaster(input_window=win), train, test, horizons, target)
+    )
 
     table = benchmark_table(results, baseline_name="persistence", metric="rmse")
     print("\n=== BASELINE SCOREBOARD (RMSE) ===")

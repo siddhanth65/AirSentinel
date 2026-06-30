@@ -10,8 +10,23 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from airsentinel.eval.metrics import rmse, mae, episode_rmse, pct_improvement  # noqa: E402
+from airsentinel.eval.metrics import (  # noqa: E402
+    rmse, mae, episode_rmse, pct_improvement, alarm_scores,
+)
 from airsentinel.eval.harness import temporal_split  # noqa: E402
+
+
+def test_alarm_scores_precision_recall_f1():
+    # events [T,T,F,F], alarms [T,F,T,F] -> tp=1, fp=1, fn=1
+    s = alarm_scores(np.array([1, 1, 0, 0]), np.array([1, 0, 1, 0]))
+    assert (s["tp"], s["fp"], s["fn"]) == (1, 1, 1)
+    assert s["precision"] == 0.5 and s["recall"] == 0.5
+    assert s["f1"] == pytest.approx(0.5)
+
+
+def test_alarm_scores_perfect():
+    s = alarm_scores(np.array([1, 0, 1]), np.array([1, 0, 1]))
+    assert s["precision"] == 1.0 and s["recall"] == 1.0 and s["f1"] == 1.0
 
 
 def test_rmse_mae_basic():

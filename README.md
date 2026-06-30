@@ -48,12 +48,17 @@ persistence baseline. Reproduce with `scripts/run_baselines.py` then `scripts/tr
 |-------------|---------:|---------:|---------:|---------:|---------:|---------:|
 | persistence |    79.56 |    95.30 |   106.34 |     —    |     —    |     —    |
 | arima       |   110.93 |   110.93 |   110.93 |  −39.4%  |  −16.4%  |   −4.3%  |
+| dlinear     |    74.27 |    85.72 |    91.52 |  +6.6%   |  +10.1%  |  +13.9%  |
 | **stgnn**   | **77.05**| **89.51**| **92.67**| **+3.2%**|**+6.1%** |**+12.8%**|
 
 (ST-GNN = ERA5 meteo + VIIRS-fire fusion + a **tail-weighted loss** that deliberately
-optimises the high-pollution hours. That choice trades some *average* accuracy for skill on
-the severe-pollution episodes where intervention actually happens — see the episode table and
-honesty note below. The model still beats persistence and ARIMA at every horizon.)
+optimises the high-pollution hours, trading *average* accuracy for severe-episode skill.
+**Honest call-out:** a strong simple baseline — **DLinear** (decomposition + linear,
+AAAI'23) — *edges the tail-loss ST-GNN on overall RMSE*. We report that plainly. The graph
+model earns its place not on average RMSE but on (a) the **severe-pollution episodes** DLinear
+and persistence smooth away, where it alone beats persistence, and (b) being the differentiable
+spatial model that powers the 1 km grid, source attribution, and the agent — none of which a
+univariate point forecaster can do. See [docs/DLINEAR_COMPARISON.md](docs/DLINEAR_COMPARISON.md).)
 
 **High-pollution winter (Oct 2019 – Feb 2020, the project's focus season):**
 
@@ -94,6 +99,14 @@ baseline to beat** and the headline improvements are computed against it.
 > health advisories actually matter. The deliberate cost: lower accuracy on calm-air hours
 > (visible in the headline overall numbers and the clean COVID tail). We measured the
 > tradeoff and chose the enforcement-relevant side of it, stated plainly.
+
+**Response time — severe-episode early warning.** Treating "forecast > 250" as an alarm, we
+quantify the signal→intervention lead time ([docs/EARLY_WARNING.md](docs/EARLY_WARNING.md)).
+Honest result: persistence is a *strong* alarm for episode *continuations* (most severe hours
+follow an already-severe spell). The ST-GNN's distinct value is **episode onsets** — clean→severe
+transitions that persistence is structurally blind to (onset recall 0). The ST-GNN flags
+**21-24% of onsets up to 72 h ahead**, the only anticipatory signal on exactly the events a
+reactive system never sees coming.
 
 > Honesty note: the prototype demo replays **historical** data as if live. It is not a
 > live feed. The COVID-lockdown tail of the test set is out-of-distribution and reported

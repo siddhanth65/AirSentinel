@@ -10,7 +10,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from airsentinel.baselines import SeasonalNaiveForecaster  # noqa: E402
+from airsentinel.baselines import SeasonalNaiveForecaster, DLinearForecaster  # noqa: E402
+from airsentinel.eval.harness import temporal_split  # noqa: E402
+from airsentinel.eval.metrics import rmse  # noqa: E402
 
 
 def _series(n: int, station: str = "S1") -> pd.DataFrame:
@@ -19,6 +21,24 @@ def _series(n: int, station: str = "S1") -> pd.DataFrame:
         "datetime": pd.date_range("2020-01-01", periods=n, freq="h"),
         "pm25": np.arange(n, dtype=float),
     })
+
+
+def test_dlinear_learns_diurnal_signal():
+    # DLinear should beat persistence on a clean diurnal sinusoid (it learns the cycle)
+    rng = np.random.default_rng(0)
+    t = pd.date_range("2020-01-01", periods=24 * 50, freq="h")
+    rows = []
+    for s in ("a", "b"):
+        v = 100 + 50 * np.sin(np.arange(len(t)) * 2 * np.pi / 24) + rng.normal(0, 5, len(t))
+        rows += [{"station_id": s, "datetime": d, "pm25": float(max(0, x))} for d, x in zip(t, v)]
+    df = pd.DataFrame(rows)
+    train, test = temporal_split(df, "2020-02-10")
+    pred = DLinearForecaster(input_window=48).fit(train).predict(train, test, [24])
+    y = test["pm25"].to_numpy()
+    m = ~np.isnan(pred[24])
+    assert m.sum() > 0
+    # a model that learns the diurnal cycle predicts the sinusoid well under its swing amplitude
+    assert rmse(y[m], pred[24][m]) < 40.0
 
 
 def test_seasonal_naive_references_one_season_back():

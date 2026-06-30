@@ -61,6 +61,26 @@ def pct_improvement(baseline_error: float, model_error: float) -> float:
     return float((baseline_error - model_error) / baseline_error * 100.0)
 
 
+def alarm_scores(event: np.ndarray, pred: np.ndarray) -> dict[str, float]:
+    """Binary-alarm precision / recall / F1 for a severe-episode early-warning signal.
+
+    `event` = the episode actually occurred (observed > threshold) at the target time;
+    `pred` = the forecast raised the alarm (forecast > threshold). This turns the forecast
+    into a decision tool: how reliably does it warn of a severe-pollution episode h hours
+    ahead. Used by scripts/early_warning.py to quantify signal->intervention lead time.
+    """
+    event = np.asarray(event, dtype=bool)
+    pred = np.asarray(pred, dtype=bool)
+    tp = int(np.sum(event & pred))
+    fp = int(np.sum(~event & pred))
+    fn = int(np.sum(event & ~pred))
+    prec = tp / (tp + fp) if (tp + fp) else float("nan")
+    rec = tp / (tp + fn) if (tp + fn) else float("nan")
+    f1 = (2 * prec * rec / (prec + rec)
+          if (prec and rec and not np.isnan(prec) and not np.isnan(rec)) else float("nan"))
+    return {"precision": prec, "recall": rec, "f1": f1, "tp": tp, "fp": fp, "fn": fn}
+
+
 def horizon_scores(
     y_true: dict[int, np.ndarray],
     y_pred: dict[int, np.ndarray],
