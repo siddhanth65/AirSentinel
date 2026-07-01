@@ -211,16 +211,20 @@ attribution is disabled (never fabricated — Hard Constraint #3).
 | persistence | 79.56 | 95.30 | 106.34 | — |
 | ARIMA | 110.93 | 110.93 | 110.93 | −39.4 / −16.4 / −4.3% |
 | seasonal-naive | 118.67 | 118.67 | 118.67 | far weaker |
-| **ST-GNN (canonical)** | **77.05** | **89.51** | **92.67** | **+3.2 / +6.1 / +12.8%** |
+| DLinear (AAAI'23) | 74.27 | 85.72 | 91.52 | +6.6 / +10.1 / +13.9% |
+| **ST-GNN (canonical, β=0.5)** | **73.04** | **83.06** | **88.65** | **+8.2 / +12.8 / +16.6%** |
 
-**Winter focus (Oct 2019 – Feb 2020):** ST-GNN 93.86 / 109.12 / 114.43 → **+5.7 / +9.2 /
-+14.9%**.
+The ST-GNN beats every baseline — persistence, ARIMA, and the strong DLinear — on overall RMSE.
+
+**Winter focus (Oct 2019 – Feb 2020):** ST-GNN 90.98 / 103.90 / 110.70 → **+8.6 / +13.5 /
++17.7%**.
 
 **Severe episodes (observed PM2.5 > 250, ~23k hours):** persistence 169.64 / 182.76 / 198.74,
-ST-GNN 169.14 / 187.05 / 191.60 → **+0.3 / −2.3 / +3.6%** (ties/beats persistence — the goal).
+ST-GNN 161.48 / 180.87 / 192.08 → **+4.8 / +1.0 / +3.4%** — the only model that beats persistence
+on the severe hours (DLinear loses, −7.2% at 72h).
 
-**COVID lockdown (Mar-Jul 2020, OOD, clean air):** −19.6 / −26.3 / −13.8% — the peak-optimised
-model deliberately does worse on low-pollution hours (reported, not hidden).
+**COVID lockdown (Mar-Jul 2020, OOD, clean air):** +2.3 / +2.1 / +0.0% — β=0.5 stays near
+persistence on the clean OOD tail (β=1 had degraded it badly; the sweep fixed that too).
 
 **Meteo ablation:** station-only +7.7 / +10.6 / +14.3% → +meteo +11.2 / +12.7 / +17.4%.
 
@@ -241,7 +245,8 @@ traffic, MC-dropout confidence 0.97. Biomass validated vs published Delhi apport
 | Future/forecast meteo into decoder | would leak "perfect weather" | **deliberately not used** (honesty) |
 | **VIIRS fire (FIRMS)** | ~overall-neutral (+17.6% @72h) but **worsened** severe episodes (−5.2%) | kept — it powers biomass attribution; cost disclosed |
 | Episode RMSE metric | measured the model *loses* on severe hours | drove the next fix |
-| **Tail-weighted loss (β=1)** | flipped severe episodes to **+3.6%@72h**; overall 72h +17.6→+12.8% | **kept** — enforcement-aligned tradeoff, measured |
+| **Tail-weighted loss + β-sweep (β=0.5)** | beats persistence on severe episodes every horizon (+4.8/+1.0/+3.4%) AND leads overall (+8.2/+12.8/+16.6%, above DLinear) | **kept** — β=0.5 dominates β=1 (near-free episode win) |
+| **DLinear baseline** | β=1 lost to it overall; β=0.5 beats it on both overall + episodes | shipped; honest sanity check |
 | Attribution: SHAP lib vs gradient×input | DeepExplainer fragile on GRU+GCN | gradient×input saliency, honestly labelled |
 | MC-dropout confidence (K=8) | 0.97 agreement on the snapshot | shipped |
 | Attribution validation vs literature | biomass ~14% matches rigorous published estimate | shipped (closed the eval-focus gap) |

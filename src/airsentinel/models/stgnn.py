@@ -514,7 +514,7 @@ class STGNNForecaster:
             positions = sorted(unique_targets.keys())
             # Keep wide array on CPU for indexing; move slices to GPU per batch
             wide_cpu = arr_norm_time  # [T, N, F]
-            CHUNK = 128
+            CHUNK = 32  # smaller predict batch -> lower peak memory (avoids bad_alloc on the 4GB/throttled box)
             all_preds: list[np.ndarray] = []
             for start in range(0, len(positions), CHUNK):
                 batch_pos = positions[start : start + CHUNK]

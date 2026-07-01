@@ -49,34 +49,33 @@ persistence baseline. Reproduce with `scripts/run_baselines.py` then `scripts/tr
 | persistence |    79.56 |    95.30 |   106.34 |     —    |     —    |     —    |
 | arima       |   110.93 |   110.93 |   110.93 |  −39.4%  |  −16.4%  |   −4.3%  |
 | dlinear     |    74.27 |    85.72 |    91.52 |  +6.6%   |  +10.1%  |  +13.9%  |
-| **stgnn**   | **77.05**| **89.51**| **92.67**| **+3.2%**|**+6.1%** |**+12.8%**|
+| **stgnn**   | **73.04**| **83.06**| **88.65**| **+8.2%**|**+12.8%**|**+16.6%**|
 
-(ST-GNN = ERA5 meteo + VIIRS-fire fusion + a **tail-weighted loss** that deliberately
-optimises the high-pollution hours, trading *average* accuracy for severe-episode skill.
-**Honest call-out:** a strong simple baseline — **DLinear** (decomposition + linear,
-AAAI'23) — *edges the tail-loss ST-GNN on overall RMSE*. We report that plainly. The graph
-model earns its place not on average RMSE but on (a) the **severe-pollution episodes** DLinear
-and persistence smooth away, where it alone beats persistence, and (b) being the differentiable
-spatial model that powers the 1 km grid, source attribution, and the agent — none of which a
-univariate point forecaster can do. See [docs/DLINEAR_COMPARISON.md](docs/DLINEAR_COMPARISON.md).)
+(ST-GNN = ERA5 meteo + VIIRS-fire fusion + a **tail-weighted loss** (β=0.5) that upweights the
+high-pollution hours. It beats **every** baseline — persistence, ARIMA, and the strong simple
+**DLinear** (decomposition + linear, AAAI'23; +6.6/+10.1/+13.9%) — on overall RMSE at every
+horizon, **and** is the only model that also beats persistence on the severe-pollution episodes
+(below). A β-sweep found β=0.5 dominates β=1: it recovers the average accuracy that a plain
+tail-loss sacrifices while keeping the episode win. See
+[docs/DLINEAR_COMPARISON.md](docs/DLINEAR_COMPARISON.md).)
 
 **High-pollution winter (Oct 2019 – Feb 2020, the project's focus season):**
 
 | horizon | persistence | stgnn | improvement |
 |---------|------------:|------:|------------:|
-| 24h     |       99.57 | 93.86 |       +5.7% |
-| 48h     |      120.15 |109.12 |       +9.2% |
-| 72h     |      134.51 |114.43 |  **+14.9%** |
+| 24h     |       99.57 | 90.98 |       +8.6% |
+| 48h     |      120.15 |103.90 |      +13.5% |
+| 72h     |      134.51 |110.70 |  **+17.7%** |
 
 The ST-GNN beats persistence and ARIMA at **every horizon**, with the largest edge at the
 hardest, most decision-relevant 72h range, and a stronger edge in the winter focus season.
 A controlled ablation isolates each ingredient: **ERA5 meteorology** roughly doubled the
 station-only gain (+7.7%→+11.2% at 24h, +14.3%→+17.4% at 72h — see
 [`outputs/benchmarks/meteo_ablation.md`](outputs/benchmarks/meteo_ablation.md)); adding **VIIRS
-fire** is ~overall-neutral but enables biomass attribution; the **tail-weighted loss** then
-trades ~5 pts of overall 72h RMSE (+17.4%→+12.8%) to win the severe episodes (see the honesty
-note below). The full per-regime breakdown, including the out-of-distribution COVID lockdown
-(where the peak-optimised model deliberately does worse on clean-air hours), is in
+fire** is ~overall-neutral but enables biomass attribution; the **tail-weighted loss (β=0.5)**
+then wins the severe episodes at a cost of only ~1 pt of overall 72h RMSE (+17.4%→+16.6%) — a
+β-sweep (β=1 vs 0.5) found this near-free balance. The full per-regime breakdown, including the
+out-of-distribution COVID lockdown, is in
 [`outputs/benchmarks/regime_breakdown.md`](outputs/benchmarks/regime_breakdown.md).
 
 **Attribution is validated, not just asserted.** Our gradient-based biomass share (~14-16% on
@@ -93,19 +92,19 @@ baseline to beat** and the headline improvements are computed against it.
 
 > **Where it counts most — the severe-pollution episodes.** On the highest-pollution hours
 > (observed PM2.5 > 250 µg/m³ — India's "Severe" band, ~23k test hours), a plain-MSE model
-> *loses* to persistence (it smooths the peaks). Our **tail-weighted loss** fixes exactly
-> this: the ST-GNN now **ties or beats persistence on the severe hours** (+0.3% / −2.3% /
-> **+3.6%** RMSE at 24/48/72h; see `regime_breakdown.md`) — the regime where enforcement and
-> health advisories actually matter. The deliberate cost: lower accuracy on calm-air hours
-> (visible in the headline overall numbers and the clean COVID tail). We measured the
-> tradeoff and chose the enforcement-relevant side of it, stated plainly.
+> *loses* to persistence (it smooths the peaks), and so does DLinear (−7.2% at 72h). Our
+> **tail-weighted loss (β=0.5)** fixes exactly this: the ST-GNN **beats persistence on the
+> severe hours at every horizon** (+4.8% / +1.0% / **+3.4%** RMSE at 24/48/72h; see
+> `regime_breakdown.md`) — the only model that does, and the regime where enforcement and
+> health advisories actually matter. It costs almost nothing on average (β=0.5 still leads the
+> overall table), so this is a near-free win rather than a tradeoff.
 
 **Response time — severe-episode early warning.** Treating "forecast > 250" as an alarm, we
 quantify the signal→intervention lead time ([docs/EARLY_WARNING.md](docs/EARLY_WARNING.md)).
-Honest result: persistence is a *strong* alarm for episode *continuations* (most severe hours
-follow an already-severe spell). The ST-GNN's distinct value is **episode onsets** — clean→severe
-transitions that persistence is structurally blind to (onset recall 0). The ST-GNN flags
-**21-24% of onsets up to 72 h ahead**, the only anticipatory signal on exactly the events a
+Honest result: on overall severe-alarm F1 the ST-GNN is now competitive with persistence (a
+strong alarm for episode *continuations*). Its distinct value is **episode onsets** —
+clean→severe transitions persistence is structurally blind to (onset recall 0). The ST-GNN flags
+**14-19% of onsets up to 72 h ahead**, the only anticipatory signal on exactly the events a
 reactive system never sees coming.
 
 > Honesty note: the prototype demo replays **historical** data as if live. It is not a

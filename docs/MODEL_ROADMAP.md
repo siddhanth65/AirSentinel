@@ -31,12 +31,14 @@ and — the goal — beating persistence on the >250 µg/m³ hours).
 - **Satellite fusion — VIIRS active fire via NASA FIRMS** (no GEE; free MAP_KEY). Regional
   daily fire over the Punjab/Haryana stubble belt as an exogenous node feature. Overall RMSE
   ~neutral; its real payoff is the biomass bucket in the gradient-based source attribution.
-- **Tail-weighted loss (β=1, `models/stgnn.py`) — SHIPPED, measured A/B.** Upweights
-  high-pollution targets (`1 + β·relu(z)`). It flipped the severe-episode RMSE from *losing*
-  to persistence (−4.2 / −11.5 / −5.2% at 24/48/72h) to **tying/beating** it (+0.3 / −2.3 /
-  **+3.6%**) — the enforcement-relevant regime. Deliberate cost, measured and accepted: lower
-  overall/clean-air accuracy (full-test 72h +17.6% → +12.8%; the clean COVID OOD tail worse).
-  We chose the enforcement-relevant side of the tradeoff. Tune β down for a middle ground.
+- **Tail-weighted loss + β-sweep (β=0.5, `models/stgnn.py`) — SHIPPED, measured.** Upweights
+  high-pollution targets (`1 + β·relu(z)`). A β-sweep (β=1 vs 0.5) found **β=0.5 dominates**:
+  it beats persistence on the severe episodes at *every* horizon (+4.8 / +1.0 / +3.4% at
+  24/48/72h — the only model that does) while keeping the overall lead (+8.2 / +12.8 / +16.6%,
+  above DLinear), costing only ~1 pt of overall 72h RMSE vs a plain-MSE fit. β=1 over-traded
+  (overall 72h +12.8%, below DLinear); β=0.5 is the near-free balance. (β=0.5's first retrain
+  crashed on memory at scoring on the throttled/4GB GPU; a smaller predict batch + a cool GPU
+  fixed it.)
 - **MC-dropout attribution confidence** — K=8 samples with GRU dropout on → per-cell
   confidence in the Layer-2 JSON. **Attribution validated** vs published Delhi apportionment
   ([docs/ATTRIBUTION_VALIDATION.md](ATTRIBUTION_VALIDATION.md)): biomass ~14-16% matches the
@@ -44,24 +46,25 @@ and — the goal — beating persistence on the >250 µg/m³ hours).
 - **Severe-episode early-warning quantification** (`scripts/early_warning.py`,
   [docs/EARLY_WARNING.md](EARLY_WARNING.md)) — persistence is a strong *continuation* alarm;
   the ST-GNN's distinct value is **onsets** (clean→severe), which persistence can't predict
-  (recall 0) and the model flags 21-24% of, up to 72h ahead. Honest, decision-relevant.
-- **DLinear baseline (AAAI'23) — SHIPPED, and it BEATS the tail-loss ST-GNN on overall RMSE**
-  (+6.6/+10.1/+13.9% vs +3.2/+6.1/+12.8%). Reported plainly ([docs/DLINEAR_COMPARISON.md](DLINEAR_COMPARISON.md)).
-  The graph model is justified not by average RMSE but by (a) the severe episodes DLinear/
-  persistence smooth away and (b) powering the spatial grid + attribution + agent. Honest
-  finding that sharpens the project's real value proposition.
+  (recall 0) and the model flags 14-19% of, up to 72h ahead. Honest, decision-relevant.
+- **DLinear baseline (AAAI'23) — SHIPPED.** Strong simple baseline (+6.6/+10.1/+13.9% overall).
+  The β=0.5 ST-GNN **beats it at every horizon on both overall RMSE and severe episodes** (where
+  DLinear loses, −7.2% at 72h). See [docs/DLINEAR_COMPARISON.md](DLINEAR_COMPARISON.md). DLinear
+  earns its keep as the honest sanity check that the graph/temporal machinery is justified.
 
 ## Backlog (Stage 2 — do if there is time + a stable/cool GPU)
 
-The headline episode gap is closed (tail-weighted loss). Remaining levers:
+Episode gap closed (tail-loss β=0.5) and the model now beats DLinear on both overall and
+episodes. Remaining levers (all need a retrain — do on a cool GPU):
 
 | # | Item | Lives in | Expected | Caveat |
 |---|------|----------|----------|--------|
-| 1 | **Tune β / log1p(PM2.5) target** — sweep β∈{0.3,0.5} for a better overall-vs-episode balance | `models/stgnn.py` | recover overall RMSE while keeping the episode win | A/B; **β=0.5 attempted — the retrain crashed (bad_alloc) at scoring on this 4GB/throttled box; β=1 kept** |
-| 2 | **Wind-aware advection edges** (distance-decay × wind·bearing) + **learned adaptive adjacency** (A_adp = softmax(ReLU(E1·E2ᵀ))) | `graph/build_graph.py`, `models/stgnn.py` | ~2-6% RMSE (DGN-AEA) | needs a retrain; GPU currently flaky |
-| 3 | **Beat DLinear properly** — feed meteo/fire into a DLinear-style head, or a stronger graph, so the GNN wins overall too | `models/` | close the gap DLinear exposed | the most important open item |
-| 4 | **RevIN** (reversible instance norm) + series decomposition | `models/stgnn.py` wrapper | 1-5%, near-free | A/B — can *hurt* strongly seasonal data |
-| 5 | u/v wind components instead of sin/cos | `data/meteo.py` | marginal; composes with advection | trivial swap |
+| 1 | **Wind-aware advection edges** (distance-decay × wind·bearing) + **learned adaptive adjacency** (A_adp = softmax(ReLU(E1·E2ᵀ))) | `graph/build_graph.py`, `models/stgnn.py` | ~2-6% RMSE (DGN-AEA) | retrain; the biggest remaining accuracy lever |
+| 2 | **RevIN** (reversible instance norm) — likely helps the OOD COVID tail | `models/stgnn.py` wrapper | 1-5%, near-free | A/B — can *hurt* strongly seasonal data |
+| 3 | u/v wind components instead of sin/cos | `data/meteo.py` | marginal; composes with advection | trivial swap |
+
+Done in earlier passes: β-sweep (β=0.5 chosen), DLinear baseline (GNN beats it). A smaller
+predict batch (CHUNK=32) fixed the earlier `bad_alloc`; retrains are reliable on a cool GPU.
 
 ## Stage 3 — research-grade, deprioritized for a 4GB solo hackathon
 
