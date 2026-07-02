@@ -59,12 +59,19 @@ episodes. Remaining levers (all need a retrain — do on a cool GPU):
 
 | # | Item | Lives in | Expected | Caveat |
 |---|------|----------|----------|--------|
-| 1 | **Wind-aware advection edges** (distance-decay × wind·bearing) + **learned adaptive adjacency** (A_adp = softmax(ReLU(E1·E2ᵀ))) | `graph/build_graph.py`, `models/stgnn.py` | ~2-6% RMSE (DGN-AEA) | retrain; the biggest remaining accuracy lever |
-| 2 | **RevIN** (reversible instance norm) — likely helps the OOD COVID tail | `models/stgnn.py` wrapper | 1-5%, near-free | A/B — can *hurt* strongly seasonal data |
-| 3 | u/v wind components instead of sin/cos | `data/meteo.py` | marginal; composes with advection | trivial swap |
+| 1 | **RevIN** (reversible instance norm) — likely helps the OOD COVID tail | `models/stgnn.py` wrapper | 1-5%, near-free | A/B — can *hurt* strongly seasonal data |
+| 2 | **Wind-aware advection edges** (static prevailing-wind × distance-decay) — a *hand-set* directional prior, unlike the learned adjacency that failed below | `graph/build_graph.py` | maybe 1-3% winter | retrain; weaker than a learned graph in theory but the learned one didn't help |
+| 3 | u/v wind components instead of sin/cos | `data/meteo.py` | marginal | trivial swap |
 
-Done in earlier passes: β-sweep (β=0.5 chosen), DLinear baseline (GNN beats it). A smaller
-predict batch (CHUNK=32) fixed the earlier `bad_alloc`; retrains are reliable on a cool GPU.
+**Tried and reverted (honest negative results):**
+- **Learned adaptive adjacency** (DGN-AEA style, `A_adp = softmax(ReLU(E1·E2ᵀ))`, gate init 0):
+  a full retrain **regressed overall RMSE** (+8.2/+12.8/+16.6% → +3.2/+8.6/+15.1%) with only
+  mixed episode movement (24h worse, 72h slightly better). Reverted to β=0.5. Likely the
+  38-station graph is too small for a data-driven adjacency to beat the physical distance graph,
+  and/or it needs multi-seed tuning we didn't spend GPU on. A single honest run, reported.
+
+Done in earlier passes: β-sweep (β=0.5 chosen), DLinear baseline (GNN beats it on both overall
+and episodes). CHUNK=32 predict fixed the earlier `bad_alloc`; retrains are reliable on a cool GPU.
 
 ## Stage 3 — research-grade, deprioritized for a 4GB solo hackathon
 
