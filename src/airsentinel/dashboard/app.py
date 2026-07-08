@@ -40,33 +40,65 @@ POS = "#22c55e"  # green = positive (RMSE reduction), per ui-ux-pro-max OLED pal
 
 _CSS = """
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Fira+Sans:wght@300;400;500;600;700&display=swap');
-html, body, [class*="css"], [data-testid="stMarkdownContainer"] {font-family:'Fira Sans',system-ui,sans-serif;}
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@600;700&display=swap');
+
+:root {
+  --as-border: #16202e;
+  --as-radius: 14px;
+  --as-radius-sm: 12px;
+}
+
+html, body, [class*="css"], [data-testid="stMarkdownContainer"],
+[data-testid="stRadio"] *, [data-testid="stExpander"] summary,
+[data-testid="stExpander"] summary * {
+  font-family:'IBM Plex Sans',system-ui,sans-serif;
+}
 #MainMenu, footer, [data-testid="stToolbar"] {visibility:hidden;}
 .block-container {padding-top:1.1rem; padding-bottom:2rem; max-width:1500px;}
-[data-testid="stMetricValue"], .as-mono {font-family:'Fira Code',ui-monospace,monospace; font-weight:700;}
-[data-testid="stMetricLabel"] {color:#8aa0b6;}
-[data-testid="stDataFrame"] {border:1px solid #16202e; border-radius:10px;}
+[data-testid="stMetricValue"], .as-mono {font-family:'JetBrains Mono',ui-monospace,monospace; font-weight:700;}
+[data-testid="stMetricLabel"] {color:#8aa0b6; font-weight:500;}
+[data-testid="stDataFrame"] {
+  border:1px solid var(--as-border); border-radius:var(--as-radius); overflow:hidden;
+  font-family:'JetBrains Mono',ui-monospace,monospace;
+}
+[data-testid="stExpander"] {
+  border:1px solid var(--as-border) !important; border-radius:var(--as-radius-sm) !important;
+  overflow:hidden;
+}
+[data-testid="stExpander"] summary {font-weight:500;}
 * {transition:background-color .18s ease, border-color .18s ease, color .18s ease;}
 :focus-visible {outline:2px solid #38bdf8; outline-offset:2px;}
-.as-band {border:1px solid #16202e; background:linear-gradient(180deg,#0c1422,#060b14);
-  border-radius:14px; padding:16px 20px; margin:2px 0 14px;}
-.as-title {font-size:1.65rem; font-weight:700; letter-spacing:-0.02em; color:#f8fafc; margin:0;}
+.as-band {border:1px solid var(--as-border); background:linear-gradient(180deg,#0c1422,#060b14);
+  border-radius:var(--as-radius); padding:16px 20px; margin:2px 0 14px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.03);}
+.as-title {font-family:'Space Grotesk',system-ui,sans-serif; font-size:1.65rem; font-weight:700;
+  letter-spacing:-0.02em; color:#f8fafc; margin:0;}
 .as-accent {color:#38bdf8; text-shadow:0 0 14px rgba(56,189,248,.35);}
-.as-sub {color:#7d8da0; font-size:0.86rem; margin-top:2px;}
-.as-chip {display:inline-block; border:1px solid #1e2c3c; background:#0a1220; border-radius:999px;
-  padding:5px 13px; margin:6px 8px 0 0; font-size:0.78rem; color:#cbd5e1; font-family:'Fira Code',monospace;}
+.as-sub {color:#94a3b8; font-size:0.86rem; margin-top:2px;}
+.as-chip {display:inline-block; border:1px solid var(--as-border); background:#0a1220; border-radius:999px;
+  padding:5px 13px; margin:6px 8px 0 0; font-size:0.78rem; color:#cbd5e1;
+  font-family:'JetBrains Mono',ui-monospace,monospace; font-weight:500;}
 .as-chip b {color:#f8fafc;}
-.as-h {font-size:0.82rem; font-weight:600; letter-spacing:0.16em; text-transform:uppercase;
-  color:#9fb3c8; border-left:3px solid #38bdf8; padding-left:11px; margin:26px 0 12px;}
-.as-note {color:#7d8da0; font-size:0.82rem; line-height:1.55;}
+.as-h {font-family:'Space Grotesk',system-ui,sans-serif; font-size:0.82rem; font-weight:600;
+  letter-spacing:0.16em; text-transform:uppercase; color:#9fb3c8; border-left:3px solid #38bdf8;
+  padding-left:11px; margin:26px 0 12px; cursor:default;}
+.as-note {color:#94a3b8; font-size:0.82rem; line-height:1.55;}
 .as-kpis {display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:4px 0 2px;}
-.as-tile {border:1px solid #16202e; background:linear-gradient(180deg,#0b1422,#070d18);
-  border-radius:12px; padding:16px 18px;}
-.as-tile .v {font-family:'Fira Code',monospace; font-size:2.3rem; font-weight:700; line-height:1;
-  color:#22c55e; text-shadow:0 0 18px rgba(34,197,94,.30);}
-.as-tile .k {color:#8aa0b6; font-size:0.78rem; margin-top:8px; letter-spacing:0.02em;}
-.as-tile .s {color:#64748b; font-family:'Fira Code',monospace; font-size:0.78rem; margin-top:3px;}
+.as-tile {border:1px solid var(--as-border); background:linear-gradient(180deg,#0b1422,#070d18);
+  border-radius:var(--as-radius-sm); padding:16px 18px; box-shadow:inset 0 1px 0 rgba(255,255,255,.03);}
+.as-tile .v {font-family:'Space Grotesk',system-ui,sans-serif; font-size:2.3rem; font-weight:700;
+  line-height:1; color:#22c55e; text-shadow:0 0 18px rgba(34,197,94,.30);}
+.as-tile .k {color:#8aa0b6; font-size:0.78rem; margin-top:8px; letter-spacing:0.04em;}
+.as-tile .s {color:#64748b; font-family:'JetBrains Mono',ui-monospace,monospace; font-size:0.78rem;
+  margin-top:3px;}
+.as-tile.as-advisory {padding:16px 18px 18px;}
+.as-tile.as-advisory h4 {font-family:'Space Grotesk',system-ui,sans-serif; font-size:0.92rem;
+  font-weight:700; color:#f8fafc; margin:0 0 8px;}
+.as-tile.as-advisory p {font-family:'IBM Plex Sans',system-ui,sans-serif; font-size:0.88rem;
+  line-height:1.6; color:#cbd5e1; margin:0; white-space:pre-wrap;}
+.as-footer {margin-top:28px; padding-top:12px; border-top:1px solid var(--as-border);
+  font-family:'JetBrains Mono',ui-monospace,monospace; font-size:11px; color:#64748b;
+  letter-spacing:.03em; text-align:center;}
 @media (max-width:760px){.as-kpis{grid-template-columns:1fr;}}
 @media (prefers-reduced-motion:reduce){*{transition:none !important;}}
 </style>
@@ -180,8 +212,16 @@ def _agent() -> None:
         st.markdown(agent["enforcement_text"])
     adv = agent["advisory"]
     c_en, c_hi = st.columns(2)
-    c_en.markdown(f"**Citizen advisory — English**\n\n{adv.get('en','')}")
-    c_hi.markdown(f"**नागरिक सलाह — हिन्दी**\n\n{adv.get('hi','')}")
+    c_en.markdown(
+        f'<div class="as-tile as-advisory"><h4>Citizen advisory — English</h4>'
+        f'<p>{adv.get("en","")}</p></div>',
+        unsafe_allow_html=True,
+    )
+    c_hi.markdown(
+        f'<div class="as-tile as-advisory"><h4>नागरिक सलाह — हिन्दी</h4>'
+        f'<p>{adv.get("hi","")}</p></div>',
+        unsafe_allow_html=True,
+    )
 
 
 def main() -> None:
@@ -216,6 +256,12 @@ def main() -> None:
     if layer2 is not None:
         _attribution(layer2)
     _agent()
+
+    st.markdown(
+        '<div class="as-footer">AirSentinel · ET AI Hackathon PS5 · '
+        "historical replay, not a live feed</div>",
+        unsafe_allow_html=True,
+    )
 
 
 if __name__ == "__main__":

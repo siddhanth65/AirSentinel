@@ -206,22 +206,27 @@ attribution is disabled (never fabricated — Hard Constraint #3).
 
 **Full test window (Oct 2019 – Jul 2020), PM2.5 RMSE µg/m³:**
 
+All numbers are **shared-mask** (every model scored on identical rows) on the **leak-free**
+canonical model (VIIRS fire lagged 1 day; ARIMA a real h-step forecaster).
+
 | model | 24h | 48h | 72h | impr vs persistence |
 |---|---:|---:|---:|---|
-| persistence | 79.56 | 95.30 | 106.34 | — |
-| ARIMA | 110.93 | 110.93 | 110.93 | −39.4 / −16.4 / −4.3% |
-| seasonal-naive | 118.67 | 118.67 | 118.67 | far weaker |
-| DLinear (AAAI'23) | 74.27 | 85.72 | 91.52 | +6.6 / +10.1 / +13.9% |
-| **ST-GNN (canonical, β=0.5)** | **73.04** | **83.06** | **88.65** | **+8.2 / +12.8 / +16.6%** |
+| persistence | 79.85 | 95.73 | 106.74 | — |
+| ARIMA (h-step) | 93.72 | 104.25 | 106.87 | −17.4 / −8.9 / −0.1% |
+| seasonal-naive | 118.85 | 118.97 | 119.13 | far weaker |
+| DLinear (AAAI'23) | 74.50 | 86.25 | 92.19 | +6.7 / +9.9 / +13.6% |
+| **ST-GNN (canonical, β=0.5)** | **75.25** | **86.24** | **91.20** | **+5.8 / +9.9 / +14.6%** |
 
-The ST-GNN beats every baseline — persistence, ARIMA, and the strong DLinear — on overall RMSE.
+On flat full-test average the ST-GNN and DLinear are a **wash** (DLinear edges 24h, tie 48h,
+ST-GNN wins 72h) — the full window is diluted by the clean-air COVID tail. The ST-GNN separates
+on the decision-relevant regimes:
 
-**Winter focus (Oct 2019 – Feb 2020):** ST-GNN 90.98 / 103.90 / 110.70 → **+8.6 / +13.5 /
-+17.7%**.
+**Winter focus (Oct 2019 – Feb 2020):** ST-GNN 91.41 / 103.86 / 110.62 → **+8.2 / +13.6 /
++17.7%** — clearly ahead.
 
-**Severe episodes (observed PM2.5 > 250, ~23k hours):** persistence 169.64 / 182.76 / 198.74,
-ST-GNN 161.48 / 180.87 / 192.08 → **+4.8 / +1.0 / +3.4%** — the only model that beats persistence
-on the severe hours (DLinear loses, −7.2% at 72h).
+**Severe episodes (observed PM2.5 > 250, ~23k hours):** ST-GNN → **+3.3 / +7.0 / +7.8%** — the
+**only** model that beats persistence on the severe hours; DLinear loses (−6.3 / −7.1% at
+48/72h), a ~15-point swing at 72h.
 
 **COVID lockdown (Mar-Jul 2020, OOD, clean air):** +2.3 / +2.1 / +0.0% — β=0.5 stays near
 persistence on the clean OOD tail (β=1 had degraded it badly; the sweep fixed that too).

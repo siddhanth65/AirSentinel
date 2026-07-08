@@ -1,5 +1,6 @@
-model,rmse_24h,rmse_48h,rmse_72h,impr_vs_persistence_24h_%,impr_vs_persistence_48h_%,impr_vs_persistence_72h_%
-persistence,79.557,95.302,106.338,,,
-arima,110.933,110.933,110.933,-39.4,-16.4,-4.3
-dlinear,74.271,85.716,91.515,6.6,10.1,13.9
-stgnn,73.036,83.06,88.652,8.2,12.8,16.6
+model,rmse_24h,mae_24h,rmse_48h,mae_48h,rmse_72h,mae_72h,impr_vs_persistence_24h_%,impr_vs_persistence_48h_%,impr_vs_persistence_72h_%
+persistence,79.848,46.858,95.728,58.313,106.74,65.096,,,
+arima,93.718,60.951,104.251,68.835,106.87,70.844,-17.4,-8.9,-0.1
+seasonal_naive,118.85,73.321,118.968,73.407,119.129,73.531,-48.8,-24.3,-11.6
+dlinear,74.499,45.664,86.252,54.455,92.188,58.053,6.7,9.9,13.6
+stgnn,75.249,48.838,86.242,59.127,91.196,62.681,5.8,9.9,14.6

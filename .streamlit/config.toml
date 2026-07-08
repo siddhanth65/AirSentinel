@@ -1,5 +1,6 @@
 # AirSentinel command-center theme — OLED dark, cyan chrome accent, green for positive metrics.
-# Grounded in ui-ux-pro-max "Dark Mode (OLED)" + Fira Code/Fira Sans dashboard pairing.
+# Grounded in ui-ux-pro-max "Dark Mode (OLED)" + Space Grotesk / IBM Plex Sans / JetBrains Mono
+# dashboard pairing (display / body / numeric-mono — see app.py's injected CSS for the @import).
 [theme]
 base = "dark"
 primaryColor = "#38bdf8"

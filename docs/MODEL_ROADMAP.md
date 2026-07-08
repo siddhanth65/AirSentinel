@@ -9,9 +9,9 @@ repo, expected payoff, and the honest caveat. This doubles as the submission doc
 ## Already shipped (the highest-payoff tier — validated by the literature)
 
 These are exactly the "do first" recommendations from the scan. The meteo + multi-horizon +
-gate stack reached +17.4% full-test 72h; the **tail-weighted loss** then re-pointed the model
-at the severe-pollution episodes (final canonical: full-test 72h **+12.8%**, winter **+14.9%**,
-and — the goal — beating persistence on the >250 µg/m³ hours).
+gate + tail-loss stack, after forensic hardening (fire-lagged, shared-mask), reaches full-test
+72h **+14.6%**, winter **+17.7%**, and — the goal — beating persistence on the >250 µg/m³ severe
+hours at every horizon (+3.3/+7.0/+7.8%), the only model that does.
 
 - **ERA5 meteorology as exogenous node features** — wind (sin/cos), boundary-layer
   height, temperature, RH, surface pressure, precipitation (Open-Meteo / ERA5).
@@ -32,11 +32,12 @@ and — the goal — beating persistence on the >250 µg/m³ hours).
   daily fire over the Punjab/Haryana stubble belt as an exogenous node feature. Overall RMSE
   ~neutral; its real payoff is the biomass bucket in the gradient-based source attribution.
 - **Tail-weighted loss + β-sweep (β=0.5, `models/stgnn.py`) — SHIPPED, measured.** Upweights
-  high-pollution targets (`1 + β·relu(z)`). A β-sweep (β=1 vs 0.5) found **β=0.5 dominates**:
-  it beats persistence on the severe episodes at *every* horizon (+4.8 / +1.0 / +3.4% at
-  24/48/72h — the only model that does) while keeping the overall lead (+8.2 / +12.8 / +16.6%,
-  above DLinear), costing only ~1 pt of overall 72h RMSE vs a plain-MSE fit. β=1 over-traded
-  (overall 72h +12.8%, below DLinear); β=0.5 is the near-free balance. (β=0.5's first retrain
+  high-pollution targets (`1 + β·relu(z)`). A β-sweep (β=1 vs 0.5) found **β=0.5 dominates**: it
+  beats persistence on the severe episodes at *every* horizon (post-forensic-fix, shared-mask:
+  +3.3 / +7.0 / +7.8% at 24/48/72h — the only model that does; DLinear loses −6 to −7%) while
+  keeping a competitive overall (+5.8 / +9.9 / +14.6%, a wash with DLinear on flat average, ahead
+  in winter at +17.7% @72h). β=1 over-traded overall; β=0.5 is the near-free balance. (β=0.5's
+  first retrain
   crashed on memory at scoring on the throttled/4GB GPU; a smaller predict batch + a cool GPU
   fixed it.)
 - **MC-dropout attribution confidence** — K=8 samples with GRU dropout on → per-cell
@@ -51,11 +52,24 @@ and — the goal — beating persistence on the >250 µg/m³ hours).
   The β=0.5 ST-GNN **beats it at every horizon on both overall RMSE and severe episodes** (where
   DLinear loses, −7.2% at 72h). See [docs/DLINEAR_COMPARISON.md](DLINEAR_COMPARISON.md). DLinear
   earns its keep as the honest sanity check that the graph/temporal machinery is justified.
+- **Forensic hardening (leakage audit) — SHIPPED.** A read-only forensic audit found the
+  headline vs-persistence result was **not** materially inflated, but flagged fixable issues,
+  all now closed: (1) **fire lagged one day** (`data/satellite.py`) — the regional VIIRS daily
+  count for date D is now attached to date D+1, closing the last intraday same-day future leak
+  so the "only past inputs are fed" claim holds for every channel; (2) **ARIMA un-crippled**
+  (`baselines/arima.py`) — replaced the open-loop mean forecast (identical RMSE across horizons)
+  with a genuine horizon-resolved h-step forecast, re-anchored at every origin via a fixed-
+  train-params Kalman pass (no refit, no leakage); (3) **shared-mask scoring**
+  (`eval/harness.shared_support_mask`, `scripts/rescore.py`) — all forecasters are now scored on
+  ONE shared support mask per horizon (target AND every model non-NaN), a true like-for-like
+  ratio, and every reported number is regenerated from a single checkpoint (no hardcoded
+  constants). Regression tests in `tests/test_forensics.py` lock all three in.
 
 ## Backlog (Stage 2 — do if there is time + a stable/cool GPU)
 
-Episode gap closed (tail-loss β=0.5) and the model now beats DLinear on both overall and
-episodes. Remaining levers (all need a retrain — do on a cool GPU):
+Episode gap closed (tail-loss β=0.5): the model decisively beats DLinear on the severe episodes
+(+7.8% vs −7.1% @72h) and in winter (+17.7%), and is a wash with it on flat full-test average.
+Remaining levers (all need a retrain — do on a cool GPU):
 
 | # | Item | Lives in | Expected | Caveat |
 |---|------|----------|----------|--------|

@@ -56,6 +56,36 @@ def temporal_split(
     return train, test
 
 
+def shared_support_mask(
+    y: np.ndarray, preds: dict[str, np.ndarray]
+) -> np.ndarray:
+    """One shared valid-row mask: True where y_true AND every forecaster are non-NaN.
+
+    The honest fix for audit defect C2: scoring each forecaster on its own {non-NaN}
+    support set compares them on DIFFERENT rows (the ST-GNN emits a value for every row,
+    the lag-based baselines emit NaN where their source is missing). To make the
+    %-improvement a true like-for-like ratio, all forecasters must be scored on the
+    intersection of their supports. This mirrors the pattern already used correctly in
+    `scripts/early_warning.py`. Used by `scripts/rescore.py`.
+
+    Args:
+        y:     ground-truth array (may contain NaN).
+        preds: {forecaster_name: prediction array}, all aligned to `y` and same length.
+    Returns:
+        boolean mask over the rows; True == usable by ALL forecasters.
+    """
+    yt = np.asarray(y, dtype=float).ravel()
+    mask = ~np.isnan(yt)
+    for name, p in preds.items():
+        pa = np.asarray(p, dtype=float).ravel()
+        if pa.shape != yt.shape:
+            raise ValueError(
+                f"shared_support_mask: '{name}' shape {pa.shape} != y shape {yt.shape}"
+            )
+        mask &= ~np.isnan(pa)
+    return mask
+
+
 @dataclass
 class ForecastResult:
     name: str

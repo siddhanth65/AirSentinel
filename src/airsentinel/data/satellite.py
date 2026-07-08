@@ -129,13 +129,22 @@ def fetch_viirs_fire(
 
 
 def attach_fire(df: pd.DataFrame, fire: pd.DataFrame) -> pd.DataFrame:
-    """Broadcast the regional daily fire count onto every (station,hour) of that date.
+    """Broadcast the regional daily fire count onto every (station,hour) of that date,
+    LAGGED BY ONE DAY (hours of date D receive date D-1's regional count).
 
     Adds one column `fire` = log1p(fire_count) (tame scale; same value for all stations on
     a given day -- a regional exogenous driver). Days outside the fetched range -> 0.
+
+    Why the 1-day lag: VIIRS SNPP has ~01:30 and ~13:30 local overpasses, so date D's *daily*
+    detection count is only complete after day D has ended. Broadcasting it to every hour of D
+    would leak the ~13:30 overpass into a forecast issued at, e.g., 03:00 on D -- an intraday
+    future peek (audit defect C1). Attaching D-1's fully-past count to day D removes that leak
+    and makes the "only past inputs are fed" claim true for the fire channel too. The lag is
+    applied here at attach time; the raw FIRMS cache (keyed by fetch range) is unaffected.
     """
     f = fire.copy()
-    f["date"] = pd.to_datetime(f["date"]).dt.normalize()
+    # +1 day: date D-1's count is re-labelled D, so day-D rows pick up D-1's (fully past) count.
+    f["date"] = pd.to_datetime(f["date"]).dt.normalize() + pd.Timedelta(days=1)
     out = df.copy()
     out["date"] = pd.to_datetime(out["datetime"]).dt.normalize()
     merged = out.merge(f[["date", "fire_count"]], on="date", how="left")
