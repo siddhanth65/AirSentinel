@@ -44,6 +44,12 @@ class GridCellForecast:
     # (Hard Constraint #3) -- a null here is honest; an invented split would not be.
     attribution: SourceAttribution | None = None
     uncertainty: float | None = None  # optional; include if model exposes it
+    # Split-conformal outputs (uncertainty/conformal.py): calibrated probability the true value
+    # exceeds the 'Severe' 250 µg/m³ threshold, and a 90% prediction interval [lo, hi]. None if
+    # no calibrator was supplied. This is the alarm as a *probability*, not a yes/no.
+    exceedance_prob_250: float | None = None
+    pi90_low: float | None = None
+    pi90_high: float | None = None
 
     def to_dict(self) -> dict:
         d = asdict(self)
@@ -81,6 +87,8 @@ def build_layer2_json(
     idw_power: float = 2.0,
     is_simulated_replay: bool = True,
     attribution_fn=None,
+    calibrator=None,
+    severe_threshold: float = 250.0,
     indent: int = 2,
 ) -> str:
     """Assemble the Layer 2 JSON from per-station forecasts (CLAUDE.md Layer 2 / Week 3).
@@ -128,6 +136,11 @@ def build_layer2_json(
                 # (forecast_pm25, forecast_aqi_category) pair is always self-consistent.
                 val = None if np.isnan(raw_val) else round(raw_val, 1)
                 attr = attribution_fn(zone_id, lat, lon, h) if attribution_fn else None
+                exc = pl = ph = None
+                if calibrator is not None and val is not None:
+                    exc = round(calibrator.exceedance_prob(val, h, severe_threshold), 3)
+                    lo, hi = calibrator.interval(val, h, alpha=0.1)
+                    pl, ph = round(lo, 1), round(hi, 1)
                 out.cells.append(
                     GridCellForecast(
                         zone_id=zone_id,
@@ -139,6 +152,9 @@ def build_layer2_json(
                             float("nan") if val is None else val
                         ),
                         attribution=attr,
+                        exceedance_prob_250=exc,
+                        pi90_low=pl,
+                        pi90_high=ph,
                     )
                 )
     return out.to_json(indent=indent)

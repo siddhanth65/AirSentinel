@@ -25,16 +25,21 @@ def generate_advisory(
     forecast_pm25: float,
     horizon_h: int,
     languages: list[str] | None = None,
+    p_severe: float | None = None,
     **llm_kwargs,
 ) -> dict[str, str]:
     """Return {lang: advisory_text}. English is templated directly from AQI_GUIDANCE (no LLM,
     fully grounded); Hindi (and any other language) is the LLM faithfully TRANSLATING that
     same grounded English — it never invents health claims or numbers (Hard Constraint #3).
+
+    `p_severe` (calibrated split-conformal probability of PM2.5 > 250) is stated as a
+    probability when provided — a grounded number, not an invented one.
     """
     languages = languages or ["en", "hi"]
+    prob = f" There is a {p_severe*100:.0f}% probability of Severe (>250) air." if p_severe is not None else ""
     base_en = (
         f"Zone {zone_id}: forecast PM2.5 of {forecast_pm25:.0f} ug/m3 in ~{horizon_h}h "
-        f"(category: {aqi_category}). {AQI_GUIDANCE.get(aqi_category, 'Monitor air quality updates.')}"
+        f"(category: {aqi_category}).{prob} {AQI_GUIDANCE.get(aqi_category, 'Monitor air quality updates.')}"
     )
     out = {"en": base_en}
     others = [l for l in languages if l != "en"]

@@ -4,29 +4,17 @@
   "provider": "groq",
   "enforcement_ranked": [
     {
-      "zone_lat": 28.8,
-      "zone_lon": 77.05,
-      "horizon_h": 72,
-      "forecast_pm25": 438.5,
-      "aqi_category": "Severe",
-      "meteorology_pct": 67.5,
-      "biomass_fire_pct": 12.3,
-      "traffic_industry_pct": 20.2,
-      "dominant_enforceable_source": "traffic_industry",
-      "priority_score": 142.55,
-      "n_cells": 24
-    },
-    {
       "zone_lat": 28.6,
       "zone_lon": 77.3,
       "horizon_h": 72,
       "forecast_pm25": 381.8,
       "aqi_category": "Severe",
-      "meteorology_pct": 62.9,
-      "biomass_fire_pct": 11.4,
+      "p_severe": 0.971,
+      "meteorology_pct": 63.2,
+      "biomass_fire_pct": 11.1,
       "traffic_industry_pct": 25.7,
       "dominant_enforceable_source": "traffic_industry",
-      "priority_score": 141.6,
+      "priority_score": 140.5,
       "n_cells": 25
     },
     {
@@ -35,25 +23,27 @@
       "horizon_h": 72,
       "forecast_pm25": 386.4,
       "aqi_category": "Severe",
+      "p_severe": 0.974,
       "meteorology_pct": 63.8,
-      "biomass_fire_pct": 13.0,
-      "traffic_industry_pct": 23.2,
+      "biomass_fire_pct": 12.4,
+      "traffic_industry_pct": 23.8,
       "dominant_enforceable_source": "traffic_industry",
-      "priority_score": 139.73,
+      "priority_score": 139.99,
       "n_cells": 4
     },
     {
-      "zone_lat": 28.85,
+      "zone_lat": 28.8,
       "zone_lon": 77.05,
       "horizon_h": 72,
-      "forecast_pm25": 391.9,
+      "forecast_pm25": 438.5,
       "aqi_category": "Severe",
-      "meteorology_pct": 65.0,
-      "biomass_fire_pct": 12.8,
-      "traffic_industry_pct": 22.2,
+      "p_severe": 0.986,
+      "meteorology_pct": 68.3,
+      "biomass_fire_pct": 11.8,
+      "traffic_industry_pct": 19.9,
       "dominant_enforceable_source": "traffic_industry",
-      "priority_score": 137.03,
-      "n_cells": 20
+      "priority_score": 138.98,
+      "n_cells": 24
     },
     {
       "zone_lat": 28.9,
@@ -61,18 +51,33 @@
       "horizon_h": 72,
       "forecast_pm25": 378.4,
       "aqi_category": "Severe",
+      "p_severe": 0.969,
       "meteorology_pct": 63.8,
-      "biomass_fire_pct": 13.0,
-      "traffic_industry_pct": 23.2,
+      "biomass_fire_pct": 12.4,
+      "traffic_industry_pct": 23.8,
       "dominant_enforceable_source": "traffic_industry",
-      "priority_score": 136.84,
+      "priority_score": 137.1,
       "n_cells": 5
+    },
+    {
+      "zone_lat": 28.85,
+      "zone_lon": 77.05,
+      "horizon_h": 72,
+      "forecast_pm25": 391.9,
+      "aqi_category": "Severe",
+      "p_severe": 0.976,
+      "meteorology_pct": 65.3,
+      "biomass_fire_pct": 12.2,
+      "traffic_industry_pct": 22.6,
+      "dominant_enforceable_source": "traffic_industry",
+      "priority_score": 136.16,
+      "n_cells": 20
     }
   ],
-  "enforcement_text": "Here is the list of enforcement recommendations:\n1. Conduct traffic and industrial inspections in the zone with a forecast PM2.5 of 438.5, where traffic and industry contribute 20.2%, to address the dominant enforceable source of pollution.\n2. Inspect traffic and industry in the zone with a forecast PM2.5 of 381.8, where traffic and industry contribute 25.7%, to address the dominant enforceable source of pollution.\n3. Inspect traffic and industry in the zone with a forecast PM2.5 of 386.4, where traffic and industry contribute 23.2%, to address the dominant enforceable source of pollution.\n4. Conduct traffic and industrial inspections in the zone with a forecast PM2.5 of 391.9, where traffic and industry contribute 22.2%, to address the dominant enforceable source of pollution.\n5. Inspect traffic and industry in the zone with a forecast PM2.5 of 378.4, where traffic and industry contribute 23.2%, to address the dominant enforceable source of pollution.",
+  "enforcement_text": "Here is the list of enforcement recommendations:\n1. Conduct traffic and industrial inspections in the zone with a forecast PM2.5 of 438.5, p_severe probability of 0.986, and traffic_industry contribution of 19.9%, to address the dominant enforceable source of pollution.\n2. Inspect traffic and industrial sources in the zone with a forecast PM2.5 of 391.9, p_severe probability of 0.976, and traffic_industry contribution of 22.6%, to mitigate the dominant enforceable source of pollution.\n3. Focus on traffic and industrial inspections in the zone with a forecast PM2.5 of 386.4, p_severe probability of 0.974, and traffic_industry contribution of 23.8%, to address the dominant enforceable source of pollution.\n4. Prioritize traffic and industrial inspections in the zone with a forecast PM2.5 of 381.8, p_severe probability of 0.971, and traffic_industry contribution of 25.7%, to address the dominant enforceable source of pollution.\n5. Conduct traffic and industrial inspections in the zone with a forecast PM2.5 of 378.4, p_severe probability of 0.969, and traffic_industry contribution of 23.8%, to mitigate the dominant enforceable source of pollution.",
   "advisory": {
-    "zone": "28.8,77.05",
-    "en": "Zone 28.8,77.05: forecast PM2.5 of 438 ug/m3 in ~72h (category: Severe). Avoid all outdoor activity. Keep windows closed; use air purifiers if available. Seek medical advice if symptoms occur.",
-    "hi": "ज़ोन 28.8,77.05: ~72 घंटे में पूर्वानुमान PM2.5 438 ug/m3 (श्रेणी: गंभीर)। सभी बाहरी गतिविधियों से बचें। खिड़कियाँ बंद रखें; यदि उपलब्ध हो तो वायु शुद्धिकरण器 का उपयोग करें। यदि लक्षण दिखाई दें तो चिकित्सा सलाह लें।"
+    "zone": "28.6,77.3",
+    "en": "Zone 28.6,77.3: forecast PM2.5 of 382 ug/m3 in ~72h (category: Severe). There is a 97% probability of Severe (>250) air. Avoid all outdoor activity. Keep windows closed; use air purifiers if available. Seek medical advice if symptoms occur.",
+    "hi": "ज़ोन 28.6,77.3: ~72 घंटे में पूर्वानुमान PM2.5 382 ug/m3 का (श्रेणी: गंभीर)। गंभीर (>250) वायु की 97% संभावना है। सभी बाहरी गतिविधियों से बचें। खिड़कियां बंद रखें; यदि उपलब्ध हो तो वायु शुद्धिकरण器 का उपयोग करें। यदि लक्षण दिखाई दें तो चिकित्सा सलाह लें।"
   }
 }

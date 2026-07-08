@@ -19,7 +19,8 @@ contribution, each with a source-attribution breakdown. Your ONLY job is to phra
 item as one clear, actionable enforcement recommendation.
 Rules you must follow exactly:
 - Never introduce a number, percentage, or zone that is not present in the provided JSON.
-- Always cite the supporting numbers (forecast PM2.5, the dominant source %) next to each item.
+- Always cite the supporting numbers (forecast PM2.5, the calibrated p_severe probability, the
+  dominant source %) next to each item.
 - Tie the action to the DOMINANT attributed source (biomass_fire -> stubble/open-burning \
 controls; traffic_industry -> traffic/industrial inspection; meteorology -> advisory only, \
 since weather is not enforceable).
@@ -71,12 +72,15 @@ def rank_enforcement_actions(
         if not attr_cells:
             dom = "unknown"
         cat = max((c["forecast_aqi_category"] for c in group), key=lambda x: x or "")
+        excs = [c["exceedance_prob_250"] for c in group if c.get("exceedance_prob_250") is not None]
+        p_severe = round(sum(excs) / len(excs), 3) if excs else None
         scored.append({
             "zone_lat": round(zlat, 3),
             "zone_lon": round(zlon, 3),
             "horizon_h": h,
             "forecast_pm25": round(pm, 1),
             "aqi_category": cat,
+            "p_severe": p_severe,  # calibrated P(PM2.5 > 250), split-conformal
             "meteorology_pct": None if met != met else round(met * 100, 1),
             "biomass_fire_pct": None if fire != fire else round(fire * 100, 1),
             "traffic_industry_pct": None if traf != traf else round(traf * 100, 1),

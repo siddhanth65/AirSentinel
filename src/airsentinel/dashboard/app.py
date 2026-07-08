@@ -121,12 +121,18 @@ def render_grid_map(layer2: dict, horizon_h: int) -> None:
         return
     df = pd.DataFrame(cells)
     df["color"] = df["forecast_pm25"].map(pm25_to_color)
+    # exceedance probability + 90% interval for the tooltip (calibrated, split-conformal)
+    df["p_severe"] = [f"{c.get('exceedance_prob_250')*100:.0f}%"
+                      if c.get("exceedance_prob_250") is not None else "n/a" for c in cells]
+    df["pi90"] = [f"{c.get('pi90_low')}-{c.get('pi90_high')}"
+                  if c.get("pi90_low") is not None else "n/a" for c in cells]
     view = pdk.ViewState(latitude=float(df["lat"].mean()), longitude=float(df["lon"].mean()), zoom=9.2)
     layer = pdk.Layer(
         "ScatterplotLayer", data=df, get_position="[lon, lat]",
         get_fill_color="color", get_radius=500, opacity=0.72, pickable=True,
     )
-    tooltip = {"text": "{zone_id}\nPM2.5: {forecast_pm25} ug/m3\n{forecast_aqi_category}"}
+    tooltip = {"text": "{zone_id}\nPM2.5: {forecast_pm25} ug/m3  ({forecast_aqi_category})\n"
+                       "P(Severe >250): {p_severe}\n90% interval: {pi90} ug/m3"}
     st.pydeck_chart(pdk.Deck(layers=[layer], initial_view_state=view, tooltip=tooltip,
                              map_style="dark"))
 
@@ -249,6 +255,17 @@ def main() -> None:
         horizons = sorted({c["horizon_h"] for c in layer2["cells"]})
         h = st.radio("Forecast horizon", horizons, format_func=lambda x: f"{x}h", horizontal=True)
         render_grid_map(layer2, h)
+        # calibrated probability of a Severe episode (split-conformal) — grid share above 50%
+        exc = [c.get("exceedance_prob_250") for c in layer2["cells"]
+               if c["horizon_h"] == h and c.get("exceedance_prob_250") is not None]
+        if exc:
+            import numpy as _np
+            share = float(_np.mean([e > 0.5 for e in exc]))
+            st.markdown(f'<div class="as-note">Calibrated <b>P(Severe &gt;250)</b> at {h}h — city '
+                        f'mean <b>{_np.mean(exc)*100:.0f}%</b>; <b>{share*100:.0f}%</b> of the grid '
+                        "is more-likely-than-not to breach Severe. Split-conformal on out-of-sample "
+                        "residuals; hover a cell for its probability + 90% interval.</div>",
+                        unsafe_allow_html=True)
         st.markdown('<div class="as-note">CPCB AQI bands: Good · Satisfactory · Moderate · Poor · '
                     "Very Poor · Severe (green → maroon). Shade deepens with PM2.5.</div>",
                     unsafe_allow_html=True)

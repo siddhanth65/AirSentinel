@@ -106,6 +106,18 @@ Honest result: on overall severe-alarm F1 the ST-GNN **beats persistence at 48 h
 flags **15-23% of onsets up to 72 h ahead**, the only anticipatory signal on exactly the events a
 reactive system never sees coming.
 
+**Calibrated confidence, not just a point number.** Every grid cell carries a **split-conformal
+P(PM2.5 > 250)** and a 90% prediction interval — the "Severe" alarm as a *calibrated probability*,
+not a yes/no — calibrated on out-of-sample residuals from the test window *preceding* the replay
+time (exactly how it would run operationally). The agent's advisory speaks in that probability
+("97% chance of Severe in 72 h"). Code in `src/airsentinel/uncertainty/conformal.py`.
+
+**Self-computed business impact.** From the forecast grid + published NCT Delhi population
+(19.5 M / 1,484 km², cited), `scripts/health_impact.py` derives the number of people placed in
+Severe air and the **person-hours of Severe exposure** the system can flag 24-72 h ahead — a
+figure the project *computes*, not a generic citation ([docs/HEALTH_IMPACT.md](docs/HEALTH_IMPACT.md);
+uniform-density approximation, WorldPop upgrade path noted).
+
 > Honesty note: the prototype demo replays **historical** data as if live. It is not a
 > live feed. The COVID-lockdown tail of the test set is out-of-distribution and reported
 > separately, not hidden. See [CLAUDE.md](CLAUDE.md) §9/§11.

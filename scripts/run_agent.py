@@ -55,6 +55,7 @@ def main() -> None:
         forecast_pm25=top["forecast_pm25"],
         horizon_h=top["horizon_h"],
         languages=["en", "hi"],
+        p_severe=top.get("p_severe"),
     )
 
     import os

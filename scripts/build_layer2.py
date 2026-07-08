@@ -104,6 +104,23 @@ def main() -> None:
         have = int(np.sum(~np.isnan(station_forecasts[h])))
         print(f"  {h:>3}h -> target {target_time}: {have}/{len(sid_order)} stations with a forecast")
 
+    # --- Split-conformal calibrator: signed residuals on the OUT-OF-SAMPLE test window BEFORE
+    #     the replay time (operational: calibrate on recently verified observations, then emit
+    #     P(PM2.5 > 250) + a 90% interval per cell). Reuses `preds` — no extra inference. ---
+    from airsentinel.uncertainty import ConformalCalibrator
+    split_date = pd.Timestamp(cfg["split"]["split_date"])
+    y_test = test_df["pm25"].to_numpy(dtype=float)
+    cal_mask = ((dt >= split_date) & (dt < t_issue)).to_numpy()
+    resid = {}
+    for h in horizons:
+        r = (y_test - preds[h])[cal_mask]
+        resid[h] = r[~np.isnan(r)].tolist()
+    calibrator = ConformalCalibrator(
+        resid, calib_note=f"out-of-sample test residuals {split_date.date()} -> {t_issue}")
+    calibrator.to_json(REPO_ROOT / "outputs" / "conformal.json")
+    n_cal = min((len(v) for v in resid.values()), default=0)
+    print(f"[conformal] calibrated on {n_cal} residuals/horizon (out-of-sample, pre-replay)")
+
     # --- Source attribution (gradient-based) per station -> nearest-station per grid cell ---
     attribution_fn = None
     attr_note = "null (disabled)"
@@ -163,6 +180,7 @@ def main() -> None:
         resolution_km=resolution_km,
         is_simulated_replay=True,  # historical replay, never a live feed (Honesty rule)
         attribution_fn=attribution_fn,
+        calibrator=calibrator,
     )
     OUT.write_text(js, encoding="utf-8")
 
@@ -173,11 +191,15 @@ def main() -> None:
     vals = [c["forecast_pm25"] for c in cells if c["forecast_pm25"] is not None]
     severe = sum(1 for c in cells if c["forecast_aqi_category"] == "Severe")
     n_grid = len({(c["lat"], c["lon"]) for c in cells})
+    excs = {h: [c["exceedance_prob_250"] for c in cells
+                if c["horizon_h"] == h and c["exceedance_prob_250"] is not None] for h in horizons}
     print(f"\n[build_layer2] wrote {OUT}")
     print(f"  grid cells: {n_grid}  |  records: {len(cells)} ({len(horizons)} horizons)")
     if vals:
         print(f"  forecast PM2.5 range: {min(vals):.0f}-{max(vals):.0f} ug/m3  |  'Severe' records: {severe}")
     print(f"  attribution: {attr_note}")
+    print("  P(>250) mean: " + " | ".join(
+        f"{h}h {sum(excs[h])/len(excs[h]):.0%}" for h in horizons if excs[h]))
 
 
 if __name__ == "__main__":
