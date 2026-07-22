@@ -162,7 +162,8 @@ station-only / no-fire data all still run). Checkpoint stores `feature_names` fo
 
 - Optimiser Adam (lr 1e-3), batch 64, **AMP autocast + GradScaler** (fits 4 GB), grad-clip 1.0,
   `ReduceLROnPlateau`, early stop patience 25 (best ~epoch 31-56).
-- **Tail-weighted loss** (`_weighted_mse`): `loss = mean((1 + β·relu(z)) · (ŷ−y)²)`, β=1.0.
+- **Tail-weighted loss** (`_weighted_mse`): `loss = mean((1 + β·relu(z)) · (ŷ−y)²)`, **β=0.5
+  (canonical, chosen by the β-sweep — see §10; β=1.0 was the earlier, superseded value)**.
   Targets are z-scored pm25, so high-positive z = a high-pollution hour → up to ~(1+β·z)×
   penalty on severe peaks. β=0 recovers plain MSE. Applied to both train and val so early-stop
   selects on the weighted objective.

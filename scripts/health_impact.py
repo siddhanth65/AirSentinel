@@ -9,9 +9,15 @@ Honest caveats (also written into the report):
   - Uniform population density over NCT Delhi (19.5M / 1,484 km², 2020 projection). The proper
     upgrade is WorldPop 100m gridded population (hub.worldpop.org) cropped to each cell; uniform
     density is a deliberate, labelled approximation, not a hidden assumption.
-  - We report EXPOSURE (person-hours in Severe air), NOT attributable deaths — computing
-    mortality needs a concentration-response function + baseline rates and is easy to overclaim.
-    India's ~1.67M/yr air-pollution mortality (Lancet Planetary Health) is cited as context only.
+  - The per-horizon figure is the population forecast to be in Severe air AT the t+h snapshot —
+    a head-count, deliberately NOT multiplied by the lead time (lead time is warning, not
+    exposure duration). The single person-hours figure is a trapezoidal integral of that
+    head-count BETWEEN the 24/48/72h snapshots (the 24→72h outlook), labelled as
+    snapshot-interpolated.
+  - We report EXPOSURE, NOT attributable deaths — computing mortality needs a
+    concentration-response function + baseline rates and is easy to overclaim. India's
+    1,718,000 deaths attributable to anthropogenic PM2.5 in 2022 (Lancet Countdown 2025,
+    India Data Sheet; $339.4bn ≈ 9.5% of GDP) is cited as context only.
 """
 from __future__ import annotations
 
@@ -22,19 +28,17 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
+from airsentinel.impact import NCT_AREA_KM2, NCT_POP_2020, severe_exposure  # noqa: E402
+
 LAYER2 = REPO_ROOT / "outputs" / "layer2_sample.json"
 OUT = REPO_ROOT / "docs" / "HEALTH_IMPACT.md"
-
-# Published, verifiable references (do not invent):
-NCT_POP_2020 = 19_500_000       # NCT Delhi 2020 projection (2011 census 16.75M)
-NCT_AREA_KM2 = 1484             # NCT Delhi area
-SEVERE = 250.0
 
 
 def main() -> None:
     layer2 = json.loads(LAYER2.read_text(encoding="utf-8"))
     cells = layer2["cells"]
-    horizons = sorted({c["horizon_h"] for c in cells})
+    exp = severe_exposure(cells)
+    horizons = exp["horizons"]
 
     lines = [
         "# Self-Computed Health-Exposure Impact\n",
@@ -43,19 +47,24 @@ def main() -> None:
         f"are published NCT Delhi values (2020 projection **{NCT_POP_2020/1e6:.1f} M** people over "
         f"**{NCT_AREA_KM2:,} km²**); we apply them as a **uniform-density approximation** (the "
         "WorldPop 100 m upgrade path is noted below). We report *exposure*, not deaths.\n",
-        "| horizon | grid cells | share forecast Severe (>250) | people in Severe air | pop-weighted mean PM2.5 | person-hours in Severe |",
-        "|:--------|-----------:|-----------------------------:|---------------------:|------------------------:|-----------------------:|",
+        "| horizon | grid cells | share forecast Severe (>250) | people in Severe air at t+h | pop-weighted mean PM2.5 |",
+        "|:--------|-----------:|-----------------------------:|----------------------------:|------------------------:|",
     ]
     for h in horizons:
-        hc = [c for c in cells if c["horizon_h"] == h and c["forecast_pm25"] is not None]
-        n = len(hc)
-        severe_share = sum(1 for c in hc if c["forecast_pm25"] > SEVERE) / n if n else 0.0
-        people_severe = NCT_POP_2020 * severe_share
-        mean_pm = sum(c["forecast_pm25"] for c in hc) / n if n else 0.0  # uniform -> plain mean
-        person_hours = people_severe * h  # exposure over the h-hour outlook
         lines.append(
-            f"| {h}h | {n:,} | {severe_share*100:.0f}% | {people_severe/1e6:.1f} M | "
-            f"{mean_pm:.0f} µg/m³ | {person_hours/1e6:.0f} M person-h |"
+            f"| {h}h | {exp['cells_by_h'][h]:,} | {exp['share_by_h'][h]*100:.0f}% | "
+            f"{exp['people_by_h'][h]/1e6:.1f} M | {exp['mean_pm_by_h'][h]:.0f} µg/m³ |"
+        )
+
+    # Person-hours = trapezoidal integral of the people-in-Severe head-count between the
+    # forecast snapshots (24->72h outlook), computed in airsentinel.impact (shared with the
+    # dashboard). NOT head-count x lead time — lead time is warning, not exposure duration.
+    if len(horizons) > 1:
+        lines.append(
+            f"\n**Forecast Severe exposure over the {horizons[0]}→{horizons[-1]} h outlook "
+            f"(trapezoid between snapshots): ~{exp['person_hours_outlook']/1e6:.0f} M "
+            "person-hours.** Snapshot-interpolated (3 points), uniform-density — an "
+            "order-of-magnitude exposure figure, stated as such."
         )
 
     # anticipatory-action framing (the point of the whole system)
@@ -65,17 +74,21 @@ def main() -> None:
         "breathing Severe air. AirSentinel places the same population in Severe air **up to 72 h "
         "ahead** with a calibrated probability per zone, so enforcement (the agent's ranked "
         "traffic/industry and stubble-burning zones) and health advisories can act *before* the "
-        "exposure, not after. Even a modest cut in peak exposure, applied 1-3 days earlier across "
-        "a population this size, is measured in **millions of person-hours** of avoided Severe-air "
-        "exposure — the quantity this table makes explicit.\n",
+        "exposure, not after — real lead time on exposure that is otherwise measured in "
+        "**hundreds of millions of person-hours** across the outlook window.\n",
         "## Caveats (stated plainly)\n",
         "- **Uniform density** over NCT Delhi. Real density varies ~10× across the city; the "
         "honest upgrade is WorldPop 100 m gridded population per cell "
         "([hub.worldpop.org](https://hub.worldpop.org/)). Labelled, not hidden.\n"
         "- The grid bbox is somewhat larger than NCT proper; shares are of the forecast grid.\n"
+        "- **Head-count at t+h, not head-count × lead time.** The per-horizon column is the "
+        "population in Severe air at that forecast snapshot; the single person-hours figure is a "
+        "trapezoidal integral *between* snapshots over the 24→72 h outlook (3 points), not a "
+        "continuous hourly integral.\n"
         "- **Exposure, not mortality.** We do not compute attributable deaths (that needs a "
-        "concentration-response function + baseline rates). India's ~**1.67 M/yr** air-pollution "
-        "mortality (Lancet Planetary Health) is context, cited, not self-computed.",
+        "concentration-response function + baseline rates). Context, cited not self-computed: "
+        "**1,718,000** deaths attributable to anthropogenic PM2.5 in India in **2022**, "
+        "**$339.4 bn ≈ 9.5% of GDP** (*Lancet Countdown 2025*, India Data Sheet, Oct 2025).",
     ]
     OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"[health_impact] wrote {OUT}")

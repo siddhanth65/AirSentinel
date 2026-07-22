@@ -14,28 +14,25 @@ scikit-learn>=1.4        # metrics, scaling, IDW helpers
 torch>=2.2
 torch-geometric>=2.5     # STGCN / Graph WaveNet style ST-GNN
 
-# --- Attribution (Week 3) ---
-shap>=0.45
-
-# --- Geospatial / grid / satellite (Week 2-3) ---
-geopandas>=0.14
-shapely>=2.0
-earthengine-api>=0.1.390 # Sentinel-5P / MODIS / VIIRS
-cdsapi>=0.6              # ERA5 meteorology (Copernicus CDS)
-# osmnx>=1.9             # uncomment only if adding OSM land-use features
-
 # --- Station data ingestion ---
-requests>=2.31           # OpenAQ REST API
+requests>=2.31           # OpenAQ REST + NASA FIRMS + Open-Meteo + LLM HTTP calls
 kaggle>=1.6              # CPCB historical mirror download
 tabulate>=0.9            # pandas .to_markdown() for benchmark table
 
 # --- Dashboard (Week 3-4) ---
 streamlit>=1.33
 pydeck>=0.9
-plotly>=5.20
 
 # --- Agent layer (Week 4) ---
-anthropic>=0.40          # Claude API
-#can we use groq api if we want to use groq for the agent layer instead of anthropic? if so, we can add it here and remove anthropic? i dont want to pay thats why im asking otherwise anthropic is fine for me, but if we can use groq api for free then that would be great
+# LLM calls (Groq default / Anthropic opt-in) go over raw `requests` — no SDK needed.
+
+# --- Optional / stretch paths (not on the executed pipeline; install only if used) ---
+# shapely>=2.0           # not needed: the IDW grid is pure numpy
+# shap>=0.45             # attribution/shap_attrib.compute_shap is a stub; we use gradient×input
+# geopandas>=0.14        # only if adding zone geometry beyond the current IDW grid
+# earthengine-api>=0.1.390  # GEE route (unused; VIIRS comes from NASA FIRMS instead)
+# cdsapi>=0.6            # CDS ERA5 route (unused; meteo comes from Open-Meteo, keyless)
+# osmnx>=1.9             # only if adding OSM land-use features
+
 # --- Dev ---
 pytest>=8.0
