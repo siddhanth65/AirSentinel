@@ -2,7 +2,7 @@
 
 **ET AI Hackathon 2.0 · Phase 2 · Problem Statement #5**
 **Builder:** Sid (solo) — final-year B.Tech CSE, IIIT Delhi
-**GitHub:** (repo URL) · **Demo video:** (link) · **License:** MIT
+**GitHub:** https://github.com/siddhanth65/AirSentinel · **Demo video:** attached to submission · **License:** MIT
 
 > *From reactive monitoring to anticipatory intervention.* AirSentinel forecasts hyperlocal
 > Delhi air quality 24–72 hours ahead with a spatiotemporal graph neural network, attributes
