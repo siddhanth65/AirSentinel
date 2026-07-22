@@ -31,6 +31,9 @@ env/
 .pytest_cache/
 .ipynb_checkpoints/
 
+# --- Demo video build (regenerate with scripts/make_demo_video.py) ---
+outputs/demo/
+
 # --- Logs ---
 *.log
 outputs/*.log
