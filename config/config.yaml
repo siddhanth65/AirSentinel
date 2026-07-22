@@ -29,8 +29,10 @@ forecast:
 # Kaggle/portal mirror (see data/ loaders) — documented as a backup source.
 split:
   split_date: "2019-10-01"   # train: 2015-2019 (4 Oct-Jan seasons); test: Oct 2019-Jul 2020
-  # emphasize Delhi's Oct-Jan pollution season for eval (Section 1).
-  season_focus_months: [10, 11, 12, 1]
+  # Delhi's high-pollution focus season (Oct-Feb) — matches the WINTER regime slice actually
+  # implemented in scripts/rescore.py (everything before the 2020-03-01 COVID cut).
+  # Informational: the regime slicing itself lives in scripts/rescore.py, not this key.
+  season_focus_months: [10, 11, 12, 1, 2]
 
 data:
   # SOURCES:
@@ -73,8 +75,11 @@ model:
   tail_loss_beta: 0.5       # upweight high-pollution targets (fix severe-hour episode RMSE). 0 = plain MSE
 
 agent:
-  model: claude-opus-4-8    # verify current id via /claude-api before shipping
-  advisory_languages: [en, hi]
+  # Default provider is Groq (free, llama-3.3-70b-versatile); Anthropic (claude-opus-4-8)
+  # is opt-in via AGENT_PROVIDER=anthropic. See src/airsentinel/agent/llm.py.
+  # Delhi is multilingual (large Bengali / Punjabi / Tamil-speaking populations); every
+  # non-English advisory is a faithful LLM translation of the SAME grounded English text.
+  advisory_languages: [en, hi, ta, bn, pa]
 
 outputs:
   benchmark_dir: outputs/benchmarks
