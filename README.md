@@ -9,8 +9,14 @@ stations using a spatiotemporal graph neural network, attributes each forecast p
 spike to its likely source (meteorology vs. biomass burning vs. traffic/industry) via
 gradient-based feature attribution over the model inputs (VIIRS fire + station NO₂/CO/SO₂ +
 ERA5 meteo), and drives an **agentic layer** that turns the forecast into a ranked
-enforcement action list and bilingual (English/Hindi) citizen advisories — every number
-traceable to the model output.
+enforcement action list and multilingual (English/Hindi/Tamil/Bengali/Punjabi) citizen
+advisories — every number traceable to the model output.
+
+> **Why this vs what Delhi already has:** Delhi's official IITM forecast system predicted
+> **5 of 14 severe days** in winter 2024-25, and GRAP enforcement was triggered on
+> *observed*, not forecast, AQI (CEEW audit, Oct 2025). AirSentinel targets exactly those
+> two documented gaps: severe-episode anticipation and a public, auditable forecast→action
+> loop. Full honest comparison (incl. what we do *not* claim): [docs/POSITIONING.md](docs/POSITIONING.md).
 
 > **The execution contract for this repo is [CLAUDE.md](CLAUDE.md).** Read it before
 > building anything. The single rule that matters most: **baselines and the eval harness
@@ -113,10 +119,12 @@ time (exactly how it would run operationally). The agent's advisory speaks in th
 ("97% chance of Severe in 72 h"). Code in `src/airsentinel/uncertainty/conformal.py`.
 
 **Self-computed business impact.** From the forecast grid + published NCT Delhi population
-(19.5 M / 1,484 km², cited), `scripts/health_impact.py` derives the number of people placed in
-Severe air and the **person-hours of Severe exposure** the system can flag 24-72 h ahead — a
-figure the project *computes*, not a generic citation ([docs/HEALTH_IMPACT.md](docs/HEALTH_IMPACT.md);
-uniform-density approximation, WorldPop upgrade path noted).
+(19.5 M / 1,484 km², cited), `scripts/health_impact.py` derives how many people the forecast
+places in Severe air at each horizon (a head-count at t+h, deliberately *not* multiplied by
+lead time) and the **person-hours of Severe exposure across the 24→72 h outlook**
+(trapezoid-integrated between forecast snapshots) — figures the project *computes*, not a
+generic citation ([docs/HEALTH_IMPACT.md](docs/HEALTH_IMPACT.md); uniform-density
+approximation, WorldPop upgrade path noted).
 
 > Honesty note: the prototype demo replays **historical** data as if live. It is not a
 > live feed. The COVID-lockdown tail of the test set is out-of-distribution and reported
@@ -148,12 +156,18 @@ To reproduce the **real** benchmark (Week 1–2):
 ```bash
 cp .env.example .env          # add KAGGLE_API_TOKEN (CPCB mirror download)
 python scripts/run_baselines.py     # lock persistence + ARIMA on real Delhi data
-python scripts/train.py             # train ST-GNN (+ ERA5 meteo), re-score vs baselines
-python scripts/diagnose.py          # per-regime breakdown (winter / COVID)
-python scripts/ablation_meteo.py    # measure the ERA5-meteo contribution
+python scripts/train.py             # train ST-GNN (+ ERA5 meteo); needs a GPU (4GB is enough)
+python scripts/rescore.py           # CANONICAL benchmark: shared-mask table + regime breakdown
+                                    #   -> regenerates the exact numbers quoted above
+python scripts/early_warning.py     # severe-episode onset early-warning report
+python scripts/health_impact.py     # self-computed Severe-exposure figures
 python scripts/build_layer2.py      # Layer 2: forecast -> 1km grid -> outputs/layer2_sample.json
-python scripts/run_agent.py         # Layer 3: enforcement ranking + EN/HI advisory (Groq, free)
+python scripts/run_agent.py         # Layer 3: enforcement + EN/HI/TA/BN/PA advisory (free Groq key)
+# optional: scripts/ablation_meteo.py (ERA5 contribution), scripts/diagnose.py (legacy slicing)
 ```
+
+> Note: `run_baselines.py --synthetic` (smoke test) overwrites the tracked benchmark table;
+> restore the real one afterwards with `git checkout -- outputs/benchmarks/`.
 
 ERA5 meteorology is fetched automatically from the **Open-Meteo Historical API**
 (ERA5 reanalysis, free, no API key) and cached under `data/raw/meteo/`.
@@ -213,11 +227,18 @@ tests/                        # guards the honest-benchmark rules
   NO₂/CO/SO₂. Computed, never fabricated (Hard Constraint #3), and **validated** vs published
   apportionment ([docs/ATTRIBUTION_VALIDATION.md](docs/ATTRIBUTION_VALIDATION.md)).
 - **Week 4 🔄** — Layer 3 agent ✅: deterministic enforcement ranking + LLM-phrased
-  recommendations + bilingual (EN/Hindi) citizen advisory, reading **only** the Layer-2 JSON
-  (every number traceable — Hard Constraint #3). Default LLM is **Groq (free)**; Anthropic is
-  opt-in. `scripts/run_agent.py` → `outputs/agent_output.json` (key-free). Remaining: demo
-  video, 10-section document, LICENSE.
+  recommendations + multilingual (EN/HI/TA/BN/PA) citizen advisory with script-validation
+  (garbled translations are rejected, never shipped), reading **only** the Layer-2 JSON
+  (every number traceable — Hard Constraint #3). Default LLM is **Groq** (free key,
+  console.groq.com); Anthropic is opt-in. `scripts/run_agent.py` → `outputs/agent_output.json`
+  (the output file contains no keys).
+- **Submission package ✅** — 10-section document
+  ([docs/SUBMISSION_DOCUMENT.md](docs/SUBMISSION_DOCUMENT.md)), positioning vs Delhi's
+  official SAFAR/DSS system ([docs/POSITIONING.md](docs/POSITIONING.md)), demo video
+  (3:28, built reproducibly by `scripts/make_demo_video.py` → `outputs/demo/` — TTS
+  narration + real dashboard captures; script/narration in
+  [docs/DEMO_VIDEO_SCRIPT.md](docs/DEMO_VIDEO_SCRIPT.md)), MIT LICENSE.
 
 ## License
 
-TBD before submission (add an OSI license, e.g. MIT).
+[MIT](LICENSE).
