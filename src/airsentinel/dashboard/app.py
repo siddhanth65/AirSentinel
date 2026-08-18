@@ -55,10 +55,12 @@ _CSS = """
 }
 
 html, body, [class*="css"], [data-testid="stMarkdownContainer"],
-[data-testid="stRadio"] *, [data-testid="stExpander"] summary,
-[data-testid="stExpander"] summary * {
+[data-testid="stRadio"] label, [data-testid="stExpander"] summary p {
   font-family:'IBM Plex Sans',system-ui,sans-serif;
 }
+/* NEVER override Streamlit's icon spans — they are Material-Symbols LIGATURES: forcing a
+   text font on them renders the raw icon name ("keyboard_arrow_right") as garbled text. */
+[data-testid="stIconMaterial"] {font-family:'Material Symbols Rounded' !important;}
 #MainMenu, footer, [data-testid="stToolbar"] {visibility:hidden;}
 .block-container {padding-top:1.1rem; padding-bottom:2rem; max-width:1500px;}
 [data-testid="stMetricValue"], .as-mono {font-family:'JetBrains Mono',ui-monospace,monospace; font-weight:700;}
@@ -97,11 +99,18 @@ html, body, [class*="css"], [data-testid="stMarkdownContainer"],
 .as-tile .k {color:#8aa0b6; font-size:0.78rem; margin-top:8px; letter-spacing:0.04em;}
 .as-tile .s {color:#64748b; font-family:'JetBrains Mono',ui-monospace,monospace; font-size:0.78rem;
   margin-top:3px;}
-.as-tile.as-advisory {padding:16px 18px 18px;}
-.as-tile.as-advisory h4 {font-family:'Space Grotesk',system-ui,sans-serif; font-size:0.92rem;
-  font-weight:700; color:#f8fafc; margin:0 0 8px;}
-.as-tile.as-advisory p {font-family:'IBM Plex Sans',system-ui,sans-serif; font-size:0.88rem;
-  line-height:1.6; color:#cbd5e1; margin:0; white-space:pre-wrap;}
+.as-tile.as-advisory {padding:22px 26px 24px; max-width:78ch;}
+.as-tile.as-advisory h4 {font-family:'Space Grotesk',system-ui,sans-serif; font-size:0.95rem;
+  font-weight:700; color:#f8fafc; margin:0 0 10px;}
+.as-tile.as-advisory p {font-family:'IBM Plex Sans',system-ui,sans-serif; font-size:1.06rem;
+  line-height:1.75; color:#e2e8f0; margin:0; white-space:pre-wrap;}
+.as-legend {display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 4px;}
+.as-legend span {display:inline-flex; align-items:center; gap:7px; border:1px solid var(--as-border);
+  background:#0a1220; border-radius:999px; padding:4px 12px; font-size:0.78rem; color:#cbd5e1;}
+.as-legend i {width:12px; height:12px; border-radius:3px; display:inline-block;}
+.as-ctx {display:inline-block; border:1px solid var(--as-border); background:#0a1220;
+  border-radius:10px; padding:8px 14px; margin:2px 0 12px; font-size:0.86rem; color:#cbd5e1;}
+.as-ctx b {color:#f8fafc;}
 .as-footer {margin-top:28px; padding-top:12px; border-top:1px solid var(--as-border);
   font-family:'JetBrains Mono',ui-monospace,monospace; font-size:11px; color:#64748b;
   letter-spacing:.03em; text-align:center;}
@@ -157,27 +166,61 @@ def _onset_recall_72h() -> str | None:
 
 
 def render_grid_map(layer2: dict, horizon_h: int) -> None:
-    """ScatterplotLayer of the IDW forecast grid for one horizon, coloured by AQI value."""
+    """Extruded 1km grid of the IDW forecast for one horizon.
+
+    Two honest encodings: fill colour = CPCB AQI band (categorical truth), column HEIGHT =
+    the concentration itself. On a city-wide Severe day the band colour saturates (>250 all
+    maroon) — the elevation keeps the spatial structure visible instead of a uniform slab.
+    """
     cells = [c for c in layer2["cells"] if c["horizon_h"] == horizon_h and c["forecast_pm25"] is not None]
     if not cells:
         st.info(f"No grid cells for {horizon_h}h.")
         return
     df = pd.DataFrame(cells)
-    df["color"] = df["forecast_pm25"].map(pm25_to_color)
+    df["pm_txt"] = df["forecast_pm25"].map(lambda v: f"{v:.0f}")
+    # Relief encoding: on a city-wide Severe day every cell is 380-490, so absolute heights
+    # render as one slab. Height ABOVE THE SNAPSHOT MINIMUM keeps the spatial structure
+    # visible — labelled as relief in the on-screen note, tooltip carries the true value.
+    pm_min = float(df["forecast_pm25"].min())
+    pm_max = float(df["forecast_pm25"].max())
+    df["relief"] = df["forecast_pm25"] - pm_min + 8.0  # +8 floor so no cell vanishes
+    # brightness: hard percentile stretch (5th-95th) so hotspots glow white-hot and cool
+    # cells recede — the hue itself (the CPCB AQI band) is never changed.
+    p05 = float(df["forecast_pm25"].quantile(0.05))
+    p95 = float(df["forecast_pm25"].quantile(0.95))
+    stretch = max(p95 - p05, 1.0)
+
+    def _shade(pm: float) -> list[int]:
+        r, g, b = pm25_to_color(pm)[:3]
+        t = min(max((pm - p05) / stretch, 0.0), 1.0)
+        f = 0.40 + 0.85 * t  # up to 1.25: hottest cells over-glow toward white
+        return [min(int(r * f + 60 * t), 255), min(int(g * f + 25 * t), 255),
+                min(int(b * f + 25 * t), 255), 235]
+
+    df["color"] = df["forecast_pm25"].map(_shade)
     # exceedance probability + 90% interval for the tooltip (calibrated, split-conformal)
     df["p_severe"] = [f"{c.get('exceedance_prob_250')*100:.0f}%"
                       if c.get("exceedance_prob_250") is not None else "n/a" for c in cells]
     df["pi90"] = [f"{c.get('pi90_low')}-{c.get('pi90_high')}"
                   if c.get("pi90_low") is not None else "n/a" for c in cells]
-    view = pdk.ViewState(latitude=float(df["lat"].mean()), longitude=float(df["lon"].mean()), zoom=9.2)
+    view = pdk.ViewState(latitude=float(df["lat"].mean()) - 0.02,
+                         longitude=float(df["lon"].mean()),
+                         zoom=9.5, pitch=40, bearing=-18)
     layer = pdk.Layer(
-        "ScatterplotLayer", data=df, get_position="[lon, lat]",
-        get_fill_color="color", get_radius=500, opacity=0.72, pickable=True,
+        "GridCellLayer", data=df, get_position="[lon, lat]",
+        get_fill_color="color", get_elevation="relief",
+        elevation_scale=16, cell_size=880, extruded=True,
+        pickable=True, opacity=0.82,
     )
-    tooltip = {"text": "{zone_id}\nPM2.5: {forecast_pm25} ug/m3  ({forecast_aqi_category})\n"
+    tooltip = {"text": "{zone_id}\nPM2.5: {pm_txt} ug/m3  ({forecast_aqi_category})\n"
                        "P(Severe >250): {p_severe}\n90% interval: {pi90} ug/m3"}
     st.pydeck_chart(pdk.Deck(layers=[layer], initial_view_state=view, tooltip=tooltip,
                              map_style="dark"))
+    st.markdown(f'<div class="as-note">Column <b>height</b> and <b>brightness</b> = PM2.5 above '
+                f'the city-wide minimum for this horizon ({pm_min:.0f}–{pm_max:.0f} µg/m³ range) — '
+                'relief-scaled so hotspots stay visible even when the whole city is Severe; hue = '
+                'CPCB AQI band. Hover a column for its true value, calibrated probability and '
+                '90% interval; drag to rotate.</div>', unsafe_allow_html=True)
 
 
 def _header() -> None:
@@ -321,28 +364,40 @@ def _agent() -> None:
                 "from the Layer-2 JSON. Ranking is deterministic Python; the LLM only phrases and "
                 "translates — it never invents a number (Hard Constraint #3).</div>",
                 unsafe_allow_html=True)
-    st.dataframe(pd.DataFrame(agent["enforcement_ranked"]), use_container_width=True, hide_index=True)
-    with st.expander("LLM-phrased recommendations (numbers cited from the table above)"):
+    # Officer view: human-readable ranking first, raw audit trail one click away.
+    ranked = agent["enforcement_ranked"]
+    src_labels = {"traffic_industry": "Traffic / industry", "biomass_fire": "Biomass burning",
+                  "unknown": "Unknown"}
+    display = pd.DataFrame([{
+        "Rank": i + 1,
+        "Zone": r.get("zone_name", f"{r['zone_lat']}, {r['zone_lon']}"),
+        "Forecast PM2.5 (µg/m³)": r["forecast_pm25"],
+        "Category": r["aqi_category"],
+        "P(Severe)": f"{r['p_severe']*100:.0f}%" if r.get("p_severe") is not None else "—",
+        "Dominant source": src_labels.get(r["dominant_enforceable_source"],
+                                          r["dominant_enforceable_source"]),
+        "Source share": f"{r['traffic_industry_pct' if r['dominant_enforceable_source'] == 'traffic_industry' else 'biomass_fire_pct']:.0f}%"
+                        if r.get("meteorology_pct") is not None else "—",
+    } for i, r in enumerate(ranked)])
+    st.dataframe(display, use_container_width=True, hide_index=True)
+    with st.expander("Recommended actions (LLM-phrased — every number cited from the table)"):
         st.markdown(agent["enforcement_text"])
+    with st.expander("Audit trail — the exact ranked records the LLM was given (raw JSON fields)"):
+        st.dataframe(pd.DataFrame(ranked), use_container_width=True, hide_index=True)
+
+    # Citizen view: ONE advisory, one language at a time — native-script tabs.
     adv = agent["advisory"]
-    # Delhi is multilingual — render every language present in the agent output (each is a
-    # validated, faithful translation of the SAME grounded English advisory).
-    titles = {"en": "Citizen advisory — English", "hi": "नागरिक सलाह — हिन्दी",
-              "ta": "குடிமக்கள் அறிவுரை — தமிழ்", "bn": "নাগরিক পরামর্শ — বাংলা",
-              "pa": "ਨਾਗਰਿਕ ਸਲਾਹ — ਪੰਜਾਬੀ", "ur": "شہری مشورہ — اردو"}
-    langs = [k for k in adv if k != "zone" and adv[k]]
-    for i in range(0, len(langs), 2):
-        row = langs[i:i + 2]
-        for col, lang in zip(st.columns(len(row)), row):
-            col.markdown(
-                f'<div class="as-tile as-advisory"><h4>{titles.get(lang, lang)}</h4>'
-                f'<p>{adv[lang]}</p></div>',
-                unsafe_allow_html=True,
-            )
-    if len(langs) > 2:
-        st.markdown('<div class="as-note">One grounded English advisory, LLM-translated and '
-                    'script-validated into Delhi\'s major languages — same numbers in every '
-                    'language, all traceable to the Layer-2 JSON.</div>', unsafe_allow_html=True)
+    st.markdown('<div style="height:10px;"></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="as-ctx">Citizen advisory for the highest-priority zone: '
+                f'<b>{adv.get("zone", "")}</b> — same grounded text in every language, '
+                'script-validated, all numbers from the Layer-2 JSON.</div>',
+                unsafe_allow_html=True)
+    lang_tabs = {"en": "English", "hi": "हिन्दी", "ta": "தமிழ்", "bn": "বাংলা",
+                 "pa": "ਪੰਜਾਬੀ", "ur": "اردو"}
+    langs = [k for k in lang_tabs if adv.get(k)]
+    for tab, lang in zip(st.tabs([lang_tabs[l] for l in langs]), langs):
+        tab.markdown(f'<div class="as-tile as-advisory"><p>{adv[lang]}</p></div>',
+                     unsafe_allow_html=True)
 
 
 def main() -> None:
@@ -385,9 +440,14 @@ def main() -> None:
                         "here) — honest but short; tail probabilities are approximate. Hover a cell "
                         "for its probability + 90% interval.</div>",
                         unsafe_allow_html=True)
-        st.markdown('<div class="as-note">CPCB AQI bands: Good · Satisfactory · Moderate · Poor · '
-                    "Very Poor · Severe (green → maroon). Shade deepens with PM2.5.</div>",
-                    unsafe_allow_html=True)
+        # colour legend — real ramp colours at each CPCB band midpoint (single source of truth)
+        bands = [("Good", 15), ("Satisfactory", 45), ("Moderate", 75), ("Poor", 105),
+                 ("Very Poor", 185), ("Severe", 300)]
+        chips = "".join(
+            f'<span><i style="background:rgb({r},{g},{b});"></i>{name}</span>'
+            for name, mid in bands for r, g, b in [pm25_to_color(mid)[:3]]
+        )
+        st.markdown(f'<div class="as-legend">{chips}</div>', unsafe_allow_html=True)
 
     if layer2 is not None:
         _attribution(layer2)

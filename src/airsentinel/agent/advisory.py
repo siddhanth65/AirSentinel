@@ -86,8 +86,9 @@ def generate_advisory(
     languages = languages or ["en", "hi"]
     prob = f" There is a {p_severe*100:.0f}% probability of Severe (>250) air." if p_severe is not None else ""
     base_en = (
-        f"Zone {zone_id}: forecast PM2.5 of {forecast_pm25:.0f} ug/m3 in ~{horizon_h}h "
-        f"(category: {aqi_category}).{prob} {AQI_GUIDANCE.get(aqi_category, 'Monitor air quality updates.')}"
+        f"{zone_id}: air quality is forecast to be {aqi_category} in about {horizon_h} hours "
+        f"(PM2.5 around {forecast_pm25:.0f} ug/m3).{prob} "
+        f"{AQI_GUIDANCE.get(aqi_category, 'Monitor air quality updates.')}"
     )
     out = {"en": base_en}
     others = [l for l in languages if l != "en"]

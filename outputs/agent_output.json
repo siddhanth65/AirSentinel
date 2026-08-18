@@ -4,6 +4,7 @@
   "provider": "groq",
   "enforcement_ranked": [
     {
+      "zone_name": "East Delhi",
       "zone_lat": 28.6,
       "zone_lon": 77.3,
       "horizon_h": 72,
@@ -18,6 +19,7 @@
       "n_cells": 25
     },
     {
+      "zone_name": "North-West Delhi",
       "zone_lat": 28.9,
       "zone_lon": 77.05,
       "horizon_h": 72,
@@ -32,6 +34,7 @@
       "n_cells": 4
     },
     {
+      "zone_name": "North-West Delhi",
       "zone_lat": 28.8,
       "zone_lon": 77.05,
       "horizon_h": 72,
@@ -46,6 +49,7 @@
       "n_cells": 24
     },
     {
+      "zone_name": "North-West Delhi",
       "zone_lat": 28.9,
       "zone_lon": 77.1,
       "horizon_h": 72,
@@ -60,6 +64,7 @@
       "n_cells": 5
     },
     {
+      "zone_name": "North-West Delhi",
       "zone_lat": 28.85,
       "zone_lon": 77.05,
       "horizon_h": 72,
@@ -74,13 +79,13 @@
       "n_cells": 20
     }
   ],
-  "enforcement_text": "Here is the list of enforcement recommendations:\n1. Conduct traffic and industrial inspections in the zone with a forecast PM2.5 of 438.5, p_severe probability of 0.986, and traffic_industry as the dominant enforceable source contributing 19.9%, to address the severe air quality.\n2. Inspect traffic and industrial sources in the zone with a forecast PM2.5 of 391.9, p_severe probability of 0.976, and traffic_industry as the dominant enforceable source contributing 22.6%, to mitigate severe air pollution.\n3. Focus on traffic and industrial enforcement in the zone with a forecast PM2.5 of 386.4, p_severe probability of 0.974, and traffic_industry as the dominant enforceable source contributing 23.8%, to improve air quality.\n4. Prioritize traffic and industrial inspections in the zone with a forecast PM2.5 of 381.8, p_severe probability of 0.971, and traffic_industry as the dominant enforceable source contributing 25.7%, to address severe pollution.\n5. Inspect traffic and industrial sources in the zone with a forecast PM2.5 of 378.4, p_severe probability of 0.969, and traffic_industry as the dominant enforceable source contributing 23.8%, to reduce severe air quality impacts.",
+  "enforcement_text": "1. Conduct immediate traffic and industrial emission inspections in **East Delhi** (forecast PM2.5 = 381.8 µg/m³, p_severe = 0.971) where traffic/industry accounts for **25.7 %** of the pollution.  \n\n2. Initiate urgent traffic and industrial compliance checks in **North‑West Delhi** (lat 28.9, lon 77.05) with forecast PM2.5 = 386.4 µg/m³ and p_severe = 0.974, noting a **23.8 %** traffic/industry contribution.  \n\n3. Deploy rapid traffic and industrial inspections in **North‑West Delhi** (lat 28.8, lon 77.05) where forecast PM2.5 = 438.5 µg/m³, p_severe = 0.986, and traffic/industry makes up **19.9 %** of the source mix.  \n\n4. Carry out prompt traffic and industrial emission audits in **North‑West Delhi** (lat 28.9, lon 77.1) with forecast PM2.5 = 378.4 µg/m³, p_severe = 0.969, and a **23.8 %** traffic/industry share.  \n\n5. Execute swift traffic and industrial compliance inspections in **North‑West Delhi** (lat 28.85, lon 77.05) where forecast PM2.5 = 391.9 µg/m³, p_severe = 0.976, and traffic/industry contributes **22.6 %**.",
   "advisory": {
-    "zone": "28.6,77.3",
-    "en": "Zone 28.6,77.3: forecast PM2.5 of 382 ug/m3 in ~72h (category: Severe). There is a 97% probability of Severe (>250) air. Avoid all outdoor activity. Keep windows closed; use air purifiers if available. Seek medical advice if symptoms occur.",
-    "hi": "ज़ोन 28.6,77.3: ~72 घंटे में PM2.5 का पूर्वानुमान 382 ug/m3 है (श्रेणी: गंभीर)। गंभीर (>250) हवा की 97% संभावना है। सभी बाहरी गतिविधियों से बचें। खिड़कियाँ बंद रखें; यदि उपलब्ध हो तो एयर प्यूरीफायर का उपयोग करें। यदि लक्षण दिखाई दें तो चिकित्सा सलाह लें।",
-    "ta": "மண்டலம் 28.6,77.3: ~72மணி நேரத்தில் முன்கணிக்கப்பட்ட PM2.5 அளவு 382 ug/m3 (வகை: கடுமையான). (>250) கடுமையான காற்று இருக்கும் 97% வாய்ப்பு உள்ளது. அனைத்து வெளிப்புற செயல்பாடுகளையும் தவிர்க்கவும். ஜன்னல்களை மூடியிருக்கவும்; கிடைத்தால் காற்று தூய்மைப்படுத்திகளைப் பயன்படுத்தவும். அறிகுறிகள் ஏற்பட்டால் மருத்துவ ஆலோசனை தேடவும்.",
-    "bn": "জোন ২৮.৬,৭৭.৩: পূর্বাভাস পিএম২.৫ ৩৮২ উগ/ম৩ ~৭২ঘণ্টা (বিভাগ: মারাত্মক)। মারাত্মক (>২৫০) বায়ুর ৯৭% সম্ভাবনা রয়েছে। সমস্ত আউটডোর কার্যকলাপ এড়িয়ে চলুন। জানালা বন্ধ রাখুন; যদি উপলব্ধ থাকে তবে এয়ার পিউরিফায়ার ব্যবহার করুন। উপসর্গ দেখা দিলে চিকিৎসা পরামর্শ চান।",
-    "pa": "ਜ਼ੋਨ 28.6,77.3: ਪੂਰਵਾਨੁਮਾਨ PM2.5 ਦਾ 382 ug/m3 ~72h ਵਿੱਚ (ਸ਼੍ਰੇਣੀ: ਗੰਭੀਰ)। ਗੰਭੀਰ (>250) ਹਵਾ ਦੀ 97% ਸੰਭਾਵਨਾ ਹੈ। ਸਾਰੀਆਂ ਬਾਹਰੀ ਗਤੀਵਿਧੀਆਂ ਤੋਂ ਬਚੋ। ਖਿੜਕੀਆਂ ਬੰਦ ਰੱਖੋ; ਜੇ ਉਪਲਬਧ ਹੋਵੇ ਤਾਂ ਹਵਾ ਸ਼ੁੱਧਕਰਨ ਯੰਤਰ ਦੀ ਵਰਤੋਂ ਕਰੋ। ਜੇ ਲੱਛਣ ਪੈਦਾ ਹੋਣ ਤਾਂ ਡਾਕਟਰੀ ਸਲਾਹ ਲਵੋ।"
+    "zone": "East Delhi (28.6N, 77.3E)",
+    "en": "East Delhi (28.6N, 77.3E): air quality is forecast to be Severe in about 72 hours (PM2.5 around 382 ug/m3). There is a 97% probability of Severe (>250) air. Avoid all outdoor activity. Keep windows closed; use air purifiers if available. Seek medical advice if symptoms occur.",
+    "hi": "ईस्ट दिल्ली (28.6N, 77.3E): वायु गुणवत्ता लगभग 72 घंटों में Severe होने की भविष्यवाणी है (PM2.5 लगभग 382 ug/m3)। Severe (>250) वायु की 97% संभावना है। सभी बाहरी गतिविधियों से बचें। खिड़कियां बंद रखें; यदि उपलब्ध हों तो एयर प्यूरीफायर का उपयोग करें। यदि लक्षण प्रकट हों तो चिकित्सकीय सलाह लें।",
+    "ta": "கிழக்கு டெல்லி (28.6N, 77.3E): காற்றின் தரம் Severe ஆக சுமார் 72 மணிநேரங்களில் முன்னறிவிக்கப்பட்டுள்ளது (PM2.5 சுமார் 382 ug/m3). Severe (>250) காற்றின் 97% சாத்தியம் உள்ளது. அனைத்து வெளிப்புற செயல்பாடுகளையும் தவிர்க்கவும். ஜன்னல்களை மூடிக் கொள்ளவும்; கிடைத்தால் ஏர் பியூரிஃபையர்ஸ் பயன்படுத்தவும். அறிகுறிகள் தோன்றினால் மருத்துவ ஆலோசனை பெறவும்.",
+    "bn": "ইস্ট দিল্লি (28.6N, 77.3E): বায়ু গুণমান প্রায় ৭২ ঘণ্টার মধ্যে গুরুতর হবে (PM2.5 প্রায় 382 ug/m3)। গুরুতর (>250) বায়ুর ৯৭% সম্ভাবনা রয়েছে। সব বহিরঙ্গন কার্যকলাপ এড়িয়ে চলুন। জানালা বন্ধ রাখুন; উপলব্ধ হলে এয়ার পিউরিফায়ারস ব্যবহার করুন। লক্ষণ দেখা দিলে চিকিৎসা পরামর্শ নিন।",
+    "pa": "East Delhi (28.6N, 77.3E): ਹਵਾ ਦੀ ਗੁਣਵੱਤਾ ਦੀ ਭਵਿੱਖਬਾਣੀ 72 ਘੰਟਿਆਂ ਵਿੱਚ Severe ਹੋਣ ਦੀ ਹੈ (PM2.5 ਲਗਭਗ 382 ug/m3). There is a 97% probability of Severe (>250) air. ਸਾਰੀ ਬਾਹਰੀ ਗਤੀਵਿਧੀ ਤੋਂ ਬਚੋ। ਖਿੜਕੀਆਂ ਬੰਦ ਰੱਖੋ; ਜੇ ਉਪਲਬਧ ਹੋਵੇ ਤਾਂ ਏਅਰ ਪਿਊਰਿਫਾਇਰ ਵਰਤੋ। ਲੱਛਣ ਉੱਭਰਨ 'ਤੇ ਤਬੀਬੀ ਸਲਾਹ ਲਓ।"
   }
 }

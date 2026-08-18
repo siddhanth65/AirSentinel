@@ -63,7 +63,8 @@ def main() -> None:
     enforcement_text = phrase_recommendations(ranked)
 
     top = ranked[0]
-    zone_id = f"{top['zone_lat']},{top['zone_lon']}"
+    # human-readable, deterministic zone label; exact coords kept for audit
+    zone_id = f"{top['zone_name']} ({top['zone_lat']}N, {top['zone_lon']}E)"
     print(f"[agent] generating advisory for top zone in: {', '.join(languages)} ...")
     # Delhi is multilingual (large Bengali / Punjabi / Tamil-speaking populations); every
     # non-English string is a faithful, validated LLM translation of the SAME grounded English.

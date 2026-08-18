@@ -28,6 +28,25 @@ since weather is not enforceable).
 Return a numbered list, most urgent first."""
 
 
+# Central Delhi reference point (Connaught Place ~28.61N, 77.21E) for compass zone labels.
+_CENTER_LAT, _CENTER_LON = 28.61, 77.21
+
+
+def zone_name(lat: float, lon: float) -> str:
+    """Deterministic compass label for a zone relative to central Delhi.
+
+    A human-readable handle for citizens/officers ("North-West Delhi"), computed from
+    geometry only — never an invented place name. The exact coordinates stay in the
+    record for auditability (Hard Constraint #3).
+    """
+    dlat, dlon = lat - _CENTER_LAT, lon - _CENTER_LON
+    ns = "North" if dlat > 0.03 else ("South" if dlat < -0.03 else "")
+    ew = "East" if dlon > 0.03 else ("West" if dlon < -0.03 else "")
+    if not ns and not ew:
+        return "Central Delhi"
+    return f"{ns}-{ew} Delhi" if ns and ew else f"{ns or ew} Delhi"
+
+
 def rank_enforcement_actions(
     layer2: dict,
     top_k: int = 5,
@@ -75,6 +94,7 @@ def rank_enforcement_actions(
         excs = [c["exceedance_prob_250"] for c in group if c.get("exceedance_prob_250") is not None]
         p_severe = round(sum(excs) / len(excs), 3) if excs else None
         scored.append({
+            "zone_name": zone_name(zlat, zlon),
             "zone_lat": round(zlat, 3),
             "zone_lon": round(zlon, 3),
             "horizon_h": h,
